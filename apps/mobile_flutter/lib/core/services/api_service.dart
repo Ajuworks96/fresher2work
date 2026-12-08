@@ -54,6 +54,7 @@ class ApiService {
     required String email,
     required String password,
     String? phone,
+    bool dpdpConsentAccepted = true,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/register'),
@@ -63,6 +64,7 @@ class ApiService {
         'email': email,
         'password': password,
         if (phone != null && phone.isNotEmpty) 'phone': phone,
+        'dpdpConsentAccepted': dpdpConsentAccepted,
         'role': 'STUDENT',
       }),
     );
@@ -359,6 +361,61 @@ class ApiService {
     return _parseResponse(response);
   }
 
+  static Future<Map<String, dynamic>> getVerificationChallenge() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/verify/challenge'),
+      headers: await _headers(),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> verifyMetaAds({
+    String? adLibraryUrl,
+    List<String>? expectedPixelIds,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/verify/meta-ads'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (adLibraryUrl != null && adLibraryUrl.isNotEmpty) 'adLibraryUrl': adLibraryUrl.trim(),
+        if (expectedPixelIds != null && expectedPixelIds.isNotEmpty) 'expectedPixelIds': expectedPixelIds,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> disconnectIntegration(String provider) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/integrations/$provider/disconnect'),
+      headers: await _headers(),
+      body: jsonEncode({}),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> updatePrivacyConsent({
+    bool? publicPassportEnabled,
+    bool? allowRecruiterContactReveal,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/students/me/consent'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'publicPassportEnabled': ?publicPassportEnabled,
+        'allowRecruiterContactReveal': ?allowRecruiterContactReveal,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> exportMyData() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/students/me/export-data'),
+      headers: await _headers(),
+    );
+    return _parseResponse(response);
+  }
+
   // ===========================================================================
   // LIVE HIRING OPENINGS & PROOF CHALLENGES
   // ===========================================================================
@@ -470,7 +527,7 @@ class ApiService {
     };
 
     final uri = Uri.parse('$baseUrl/discovery/talents').replace(queryParameters: queryParams);
-    final response = await http.get(uri, headers: await _headers(withAuth: false));
+    final response = await http.get(uri, headers: await _headers());
     return _parseResponse(response);
   }
 

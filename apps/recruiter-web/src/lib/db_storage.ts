@@ -2,11 +2,7 @@ import { Pool } from 'pg';
 import fs from 'fs';
 import path from 'path';
 
-const defaultConnectionString =
-  process.env.DATABASE_URL ||
-  'postgresql://fresher2work_user:F2W_Local_Pg_2026!@127.0.0.1:5432/fresher2work';
-
-const connectionString = defaultConnectionString;
+const connectionString = process.env.DATABASE_URL || '';
 const isLocal = connectionString.includes('127.0.0.1') || connectionString.includes('localhost');
 
 let pool: Pool | null = null;
@@ -59,6 +55,10 @@ function isDbAvailable(): boolean {
 }
 
 function getPool(): Pool | null {
+  if (!connectionString) {
+    dbDisabled = true;
+    return null;
+  }
   if (!isDbAvailable()) return null;
   if (!pool) {
     try {

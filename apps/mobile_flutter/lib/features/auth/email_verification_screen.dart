@@ -55,7 +55,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     try {
       final res = await ApiService.verifyOtp(
         phone: widget.email,
-        otp: code.length == 4 ? '${code}00' : code,
+        otp: code,
         fullName: widget.fullName,
       );
 

@@ -26,6 +26,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _selectedDomain = 'digital_marketing';
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _acceptedDpdpConsent = true;
   bool _loading = false;
 
   @override
@@ -57,6 +58,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (!_acceptedDpdpConsent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please accept the Privacy Policy & Terms (DPDP Act) to register')),
+      );
+      return;
+    }
+
     if (password != confirmPassword) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Passwords do not match')),
@@ -74,6 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
         phone: phone.isNotEmpty ? fullPhone : null,
+        dpdpConsentAccepted: _acceptedDpdpConsent,
       );
 
       // Wipe out any old data from previous sessions or cloud backups
@@ -343,7 +352,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+
+              // India IT Act & DPDP Act Consent Checkbox
+              CheckboxListTile(
+                value: _acceptedDpdpConsent,
+                onChanged: (v) => setState(() => _acceptedDpdpConsent = v ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: AppColors.bluePrimary,
+                title: Text(
+                  'I consent to Fresher2Work\'s Privacy Policy & Terms (India IT Act & DPDP Act 2023) to verify my proofs and display my Talent Passport.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
 
               // Register Button
               SizedBox(

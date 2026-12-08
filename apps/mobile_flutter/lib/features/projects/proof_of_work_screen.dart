@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
@@ -21,6 +22,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
   List<ProofItem> _activeProofs = [];
   Map<String, dynamic> _providerStatus = {};
   Map<String, dynamic> _connectedAccounts = {};
+  String _challengeCode = '';
   bool _isLoading = true;
 
   @override
@@ -37,6 +39,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
     List<ProofItem> resolvedProofs = await StorageService.getStoredProofs(domain);
     Map<String, dynamic> providers = {};
     Map<String, dynamic> connected = {};
+    String challenge = _challengeCode;
 
     try {
       final profile = await ApiService.getStudentProfile();
@@ -69,6 +72,13 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
       }
     } catch (_) {}
 
+    try {
+      final chRes = await ApiService.getVerificationChallenge();
+      if (chRes['challengeCode'] != null) {
+        challenge = chRes['challengeCode'].toString();
+      }
+    } catch (_) {}
+
     if (mounted) {
       setState(() {
         _selectedCategory = domain;
@@ -76,6 +86,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
         _activeProofs = resolvedProofs;
         _providerStatus = providers;
         _connectedAccounts = connected;
+        _challengeCode = challenge;
         _isLoading = false;
       });
     }
@@ -177,8 +188,13 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
 
     Map<String, dynamic>? githubVerification = existingProof?.githubVerification;
     Map<String, dynamic>? seoAudit = existingProof?.seoAudit;
+    Map<String, dynamic>? metaAdsVerification = existingProof?.metaAdsVerification;
+    String? githubReceipt;
+    String? seoReceipt;
+    String? metaAdsReceipt;
     bool verifyingGithub = false;
     bool verifyingWebsite = false;
+    bool verifyingMeta = false;
     String? verifyFeedback;
     bool verifyIsError = false;
     bool saving = false;
@@ -390,7 +406,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                           ),
                                         ),
                                       ),
-                                      if (githubVerification != null || seoAudit != null)
+                                      if (githubVerification != null || seoAudit != null || metaAdsVerification != null)
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
@@ -410,13 +426,51 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Verify real GitHub commits & code originality, OR audit a live website for SEO score, GA4 & Meta Pixel tags.',
+                                    'Verify GitHub commits + ownership, audit live Site SEO/GA4/Meta Pixel, or verify live Meta Ads campaigns.',
                                     style: GoogleFonts.plusJakartaSans(
                                       color: const Color(0xFF94A3B8),
                                       fontSize: 11,
                                       height: 1.35,
                                     ),
                                   ),
+                                  if (_challengeCode.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(text: _challengeCode));
+                                        setModalState(() {
+                                          verifyFeedback =
+                                              'Copied ownership code $_challengeCode! Add it to your GitHub README/description or site meta/DNS TXT.';
+                                          verifyIsError = false;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.06),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.key_rounded, size: 14, color: Color(0xFF4AD1C7)),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                'Ownership Code: $_challengeCode',
+                                                style: GoogleFonts.jetBrainsMono(
+                                                  color: Colors.white,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF94A3B8)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 12),
 
                                   Row(
@@ -447,9 +501,12 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                                     final v = Map<String, dynamic>.from(res['verification'] as Map);
                                                     setModalState(() {
                                                       githubVerification = v;
-                                                      verifyIsError = false;
-                                                      verifyFeedback =
-                                                          'GitHub Audited (${v['authenticityScore']}/100): ${v['repoFullName']} • ${v['totalCommitsInspected']} commits (${v['isFork'] == true ? 'Fork' : 'Original Repo'})';
+                                                      githubReceipt = res['auditReceipt']?.toString();
+                                                      final isOwner = v['ownershipVerified'] == true;
+                                                      verifyIsError = !isOwner;
+                                                      verifyFeedback = isOwner
+                                                          ? 'GitHub Owner Verified (${v['authenticityScore']}/100 • ${v['ownershipMethod']}): ${v['repoFullName']}'
+                                                          : 'Public Audit (${v['authenticityScore']}/100): Ownership unverified — add $_challengeCode to README or connect GitHub OAuth.';
                                                       if (metric1LabelCtrl.text.isEmpty) {
                                                         metric1LabelCtrl.text = 'GitHub Auth';
                                                         metric1ValCtrl.text = '${v['authenticityScore']}/100';
@@ -520,11 +577,14 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                                     final a = Map<String, dynamic>.from(res['audit'] as Map);
                                                     setModalState(() {
                                                       seoAudit = a;
+                                                      seoReceipt = res['auditReceipt']?.toString();
+                                                      final isOwner = a['ownershipVerified'] == true;
                                                       verifyIsError = false;
                                                       final gaText = a['hasGoogleAnalytics'] == true ? 'GA4 ✓' : 'No GA4';
                                                       final pxText = a['hasMetaPixel'] == true ? 'Meta Pixel ✓' : 'No Pixel';
-                                                      verifyFeedback =
-                                                          'SEO Audited (${a['seoScore']}/100): $gaText • $pxText • ${a['ttfbMs']}ms';
+                                                      verifyFeedback = isOwner
+                                                          ? 'Site Owner & SEO Verified (${a['seoScore']}/100): $gaText • $pxText • ${a['ttfbMs']}ms'
+                                                          : 'SEO Audit (${a['seoScore']}/100): $gaText • $pxText • Unverified site ownership (connect Search Console or add $_challengeCode).';
                                                       if (metric1LabelCtrl.text.isEmpty) {
                                                         metric1LabelCtrl.text = 'SEO Score';
                                                         metric1ValCtrl.text = '${a['seoScore']}/100';
@@ -563,6 +623,74 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                         ),
                                       ),
                                     ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      onPressed: verifyingMeta
+                                          ? null
+                                          : () async {
+                                              final siteUrl = clientProjectCtrl.text.trim().isNotEmpty
+                                                  ? clientProjectCtrl.text.trim()
+                                                  : personalPortfolioCtrl.text.trim();
+                                              final isAdLib = siteUrl.contains('facebook.com/ads/library');
+                                              final pixelIds = (seoAudit?['metaPixelIds'] is List)
+                                                  ? (seoAudit!['metaPixelIds'] as List).map((e) => e.toString()).toList()
+                                                  : const <String>[];
+                                              setModalState(() {
+                                                verifyingMeta = true;
+                                                verifyFeedback = null;
+                                              });
+                                              try {
+                                                final res = await ApiService.verifyMetaAds(
+                                                  adLibraryUrl: isAdLib ? siteUrl : null,
+                                                  expectedPixelIds: pixelIds,
+                                                );
+                                                final mv = Map<String, dynamic>.from(res['verification'] as Map);
+                                                setModalState(() {
+                                                  metaAdsVerification = mv;
+                                                  metaAdsReceipt = res['auditReceipt']?.toString();
+                                                  final isGenuine = mv['isGenuineCampaign'] == true;
+                                                  verifyIsError = false;
+                                                  verifyFeedback = isGenuine
+                                                      ? 'Meta Ads Verified! ${mv['totalSpend']} spend • ${mv['genuineCampaignsCount']} live campaigns'
+                                                      : mv['note']?.toString() ?? 'Meta Ad Library reference attached.';
+                                                  if (isGenuine && metric1LabelCtrl.text.isEmpty) {
+                                                    metric1LabelCtrl.text = 'Ad Spend';
+                                                    metric1ValCtrl.text = '${mv['totalSpend']}';
+                                                  }
+                                                });
+                                              } catch (e) {
+                                                setModalState(() {
+                                                  verifyFeedback = e.toString();
+                                                  verifyIsError = true;
+                                                });
+                                              } finally {
+                                                setModalState(() => verifyingMeta = false);
+                                              }
+                                            },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF31103B),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                          side: const BorderSide(color: Color(0xFF701A75)),
+                                        ),
+                                      ),
+                                      icon: verifyingMeta
+                                          ? const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                            )
+                                          : const Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFF472B6)),
+                                      label: Text(
+                                        'Verify Meta Ads Campaigns / Ad Library',
+                                        style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
                                   ),
 
                                   if (verifyFeedback != null) ...[
@@ -672,9 +800,15 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                       {'label': metric2LabelCtrl.text.trim(), 'val': metric2ValCtrl.text.trim()},
                                   ];
 
-                                  final isVerified = githubVerification != null || seoAudit != null;
+                                  final isVerified = (githubVerification?['ownershipVerified'] == true &&
+                                          githubVerification?['isGenuineWork'] == true) ||
+                                      (seoAudit?['ownershipVerified'] == true &&
+                                          seoAudit?['isGenuineSeoWork'] == true) ||
+                                      (metaAdsVerification?['ownershipVerified'] == true &&
+                                          metaAdsVerification?['isGenuineCampaign'] == true);
                                   final verHash = (githubVerification?['verificationHash'] ??
-                                          seoAudit?['verificationHash'])
+                                          seoAudit?['verificationHash'] ??
+                                          metaAdsVerification?['verificationHash'])
                                       ?.toString();
                                   final fileDetailsJson = attachedFiles.map((f) => f.toJson()).toList();
                                   final mediaUrls = attachedFiles
@@ -700,10 +834,9 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                     'metrics': metricsList,
                                     'attachedFiles': fileDetailsJson,
                                     'mediaUrls': mediaUrls,
-                                    'isApiVerified': isVerified,
-                                    'githubVerification': ?githubVerification,
-                                    'seoAudit': ?seoAudit,
-                                    'verificationHash': ?verHash,
+                                    'githubReceipt': ?githubReceipt,
+                                    'seoReceipt': ?seoReceipt,
+                                    'metaAdsReceipt': ?metaAdsReceipt,
                                   };
 
                                   String savedId = existingProof?.id ?? '';
@@ -732,6 +865,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                     isApiVerified: isVerified,
                                     githubVerification: githubVerification,
                                     seoAudit: seoAudit,
+                                    metaAdsVerification: metaAdsVerification,
                                     verificationHash: verHash,
                                   );
 
@@ -1027,18 +1161,36 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                 connected: ghConnected,
                 available: _providerStatus['githubOAuth'] == true,
                 onTap: () => _launchOAuthConnector('github'),
+                onDisconnect: ghConnected
+                    ? () async {
+                        await ApiService.disconnectIntegration('github').catchError((_) => <String, dynamic>{});
+                        _loadProofs();
+                      }
+                    : null,
               ),
               _oauthChip(
                 label: gaConnected ? 'GA4 & GSC ✓' : 'Google Analytics / SEO',
                 connected: gaConnected,
                 available: _providerStatus['googleAnalyticsAndSearchConsole'] == true,
                 onTap: () => _launchOAuthConnector('google'),
+                onDisconnect: gaConnected
+                    ? () async {
+                        await ApiService.disconnectIntegration('google').catchError((_) => <String, dynamic>{});
+                        _loadProofs();
+                      }
+                    : null,
               ),
               _oauthChip(
                 label: metaConnected ? 'Meta Ads ✓' : 'Meta Ads',
                 connected: metaConnected,
                 available: _providerStatus['metaAds'] == true,
                 onTap: () => _launchOAuthConnector('meta'),
+                onDisconnect: metaConnected
+                    ? () async {
+                        await ApiService.disconnectIntegration('meta').catchError((_) => <String, dynamic>{});
+                        _loadProofs();
+                      }
+                    : null,
               ),
             ],
           ),
@@ -1052,6 +1204,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
     required bool connected,
     required bool available,
     required VoidCallback onTap,
+    VoidCallback? onDisconnect,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -1066,13 +1219,25 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
             color: connected ? const Color(0xFF34D399) : Colors.white.withValues(alpha: 0.16),
           ),
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: connected ? const Color(0xFF6EE7B7) : Colors.white,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: connected ? const Color(0xFF6EE7B7) : Colors.white,
+              ),
+            ),
+            if (connected && onDisconnect != null) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: onDisconnect,
+                child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFFFCA5A5)),
+              ),
+            ],
+          ],
         ),
       ),
     );

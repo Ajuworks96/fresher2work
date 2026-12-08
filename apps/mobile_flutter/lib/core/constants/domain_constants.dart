@@ -27,6 +27,7 @@ class ProofItem {
   final bool isApiVerified;
   final Map<String, dynamic>? githubVerification;
   final Map<String, dynamic>? seoAudit;
+  final Map<String, dynamic>? metaAdsVerification;
   final String? verificationHash;
 
   const ProofItem({
@@ -48,6 +49,7 @@ class ProofItem {
     this.isApiVerified = false,
     this.githubVerification,
     this.seoAudit,
+    this.metaAdsVerification,
     this.verificationHash,
   });
 
@@ -71,6 +73,7 @@ class ProofItem {
       'isApiVerified': isApiVerified,
       if (githubVerification != null) 'githubVerification': githubVerification,
       if (seoAudit != null) 'seoAudit': seoAudit,
+      if (metaAdsVerification != null) 'metaAdsVerification': metaAdsVerification,
       if (verificationHash != null) 'verificationHash': verificationHash,
     };
   }
@@ -119,13 +122,14 @@ class ProofItem {
       avatarUrl: (json['avatarUrl'] ?? '').toString(),
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
-      isApiVerified: json['isApiVerified'] == true ||
-          json['githubVerification'] != null ||
-          json['seoAudit'] != null,
+      isApiVerified: json['isApiVerified'] == true,
       githubVerification: json['githubVerification'] is Map
           ? Map<String, dynamic>.from(json['githubVerification'] as Map)
           : null,
       seoAudit: json['seoAudit'] is Map ? Map<String, dynamic>.from(json['seoAudit'] as Map) : null,
+      metaAdsVerification: json['metaAdsVerification'] is Map
+          ? Map<String, dynamic>.from(json['metaAdsVerification'] as Map)
+          : null,
       verificationHash: json['verificationHash']?.toString(),
     );
   }

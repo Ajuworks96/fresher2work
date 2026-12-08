@@ -137,6 +137,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic> _apiIntegrations = const {};
   String _username = '';
   int _totalProfileViews = 0;
+  bool _publicPassportEnabled = true;
+  bool _allowRecruiterContactReveal = true;
+  bool _updatingPrivacy = false;
 
   @override
   void initState() {
@@ -381,6 +384,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           (name.isNotEmpty
               ? name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
               : '');
+      final privacyMap = st['privacySettings'] is Map
+          ? Map<String, dynamic>.from(st['privacySettings'] as Map)
+          : const <String, dynamic>{};
       int radarViews = _totalProfileViews;
       try {
         final insightsRes = await ApiService.getStudentInsights();
@@ -427,6 +433,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _apiIntegrations = integrationsMap;
           _username = serverUsername;
           _totalProfileViews = radarViews;
+          _publicPassportEnabled = privacyMap['publicPassportEnabled'] != false;
+          _allowRecruiterContactReveal = privacyMap['allowRecruiterContactReveal'] != false;
         });
       }
     } catch (_) {
@@ -2317,6 +2325,123 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Contact & Grievance',
             subtitle: 'Email & WhatsApp helpline assistance',
             tab: LegalTab.contact,
+          ),
+          const Divider(color: AppColors.borderSubtle, height: 16),
+          SwitchListTile.adaptive(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            activeTrackColor: AppColors.bluePrimary,
+            title: Text(
+              'Public Talent Passport Visibility',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            subtitle: Text(
+              'Allow verified HRs & passport link to view your proofs',
+              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
+            ),
+            value: _publicPassportEnabled,
+            onChanged: _updatingPrivacy
+                ? null
+                : (val) async {
+                    setState(() {
+                      _publicPassportEnabled = val;
+                      _updatingPrivacy = true;
+                    });
+                    try {
+                      await ApiService.updatePrivacyConsent(publicPassportEnabled: val);
+                    } catch (_) {} finally {
+                      if (mounted) setState(() => _updatingPrivacy = false);
+                    }
+                  },
+          ),
+          SwitchListTile.adaptive(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            activeTrackColor: AppColors.bluePrimary,
+            title: Text(
+              'Recruiter Direct Contact Reveal',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            subtitle: Text(
+              'Permit authenticated HRs to unlock email/phone',
+              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
+            ),
+            value: _allowRecruiterContactReveal,
+            onChanged: _updatingPrivacy
+                ? null
+                : (val) async {
+                    setState(() {
+                      _allowRecruiterContactReveal = val;
+                      _updatingPrivacy = true;
+                    });
+                    try {
+                      await ApiService.updatePrivacyConsent(allowRecruiterContactReveal: val);
+                    } catch (_) {} finally {
+                      if (mounted) setState(() => _updatingPrivacy = false);
+                    }
+                  },
+          ),
+          InkWell(
+            onTap: () async {
+              try {
+                final data = await ApiService.exportMyData();
+                final formatted = data.toString();
+                if (!mounted) return;
+                Clipboard.setData(ClipboardData(text: formatted));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: AppColors.success,
+                    content: Text('Personal data export copied (India DPDP Act Sec 11)!'),
+                  ),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not export data: $e')),
+                );
+              }
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.download_for_offline_rounded, size: 20, color: AppColors.bluePrimary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Download / Copy My Personal Data',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.bluePrimary,
+                          ),
+                        ),
+                        Text(
+                          'Machine-readable archive (India DPDP Act Right of Access)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.bluePrimary),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 6),
           const Divider(color: AppColors.borderSubtle, height: 16),

@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
             Privacy Policy
           </h1>
           <p className="mt-3 text-sm text-slate-600 sm:text-base max-w-2xl mx-auto">
-            Last updated: September 17, 2026 • Fully compliant with India&apos;s <strong>Digital Personal Data Protection (DPDP) Act 2023</strong>
+            Last updated: December 8, 2026 • Compliant with India&apos;s <strong>Information Technology Act, 2000 (Sections 43A, 67C &amp; 72A)</strong> and <strong>Digital Personal Data Protection (DPDP) Act 2023</strong>
           </p>
         </div>
       </div>
@@ -160,7 +160,10 @@ export default function PrivacyPolicyPage() {
               <h2 className="text-xl font-bold">4. Data Security, Cloud Storage & Encryption</h2>
             </div>
             <p className="mt-4">
-              All communications are protected using end-to-end TLS 1.3 / SSL 256-bit encryption. Candidate and recruiter records are housed in secure, isolated PostgreSQL database clusters hosted on Supabase cloud infrastructure with automated daily snapshots and restricted administrative IP whitelists. Passwords are saved exclusively as one-way salted bcrypt cryptographic hashes.
+              All communications are encrypted using TLS/HTTPS transport security. Candidate and recruiter records are persisted in an isolated Hostinger VPS PostgreSQL cluster backed up with strict disk access controls. Account passwords are saved exclusively as one-way salted <code>scrypt</code> cryptographic hashes, session tokens are signed via HMAC-SHA256, and any optional OAuth integration credentials (read-only GitHub, Google Analytics 4 / Search Console, Meta <code>ads_read</code>) are encrypted at rest with <strong>AES-256-GCM</strong> and never exposed in public profiles.
+            </p>
+            <p className="mt-3 text-xs sm:text-sm text-slate-600">
+              In accordance with Indian IT Act Section 43A &amp; 67C security practices, all file uploads undergo binary magic-header verification and sandboxed headers to block active scripts, while sensitive security events (logins, contact reveals, consent changes, and deletions) are logged using one-way HMAC-hashed IP digests.
             </p>
           </section>
 
@@ -176,9 +179,9 @@ export default function PrivacyPolicyPage() {
               Under India&apos;s DPDP Act 2023, you have full ownership over your digital footprint on Fresher2Work:
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-700">
-              <li><strong>Right of Access & Correction:</strong> View and update your profile, projects, resumes, and portfolio links at any moment via the mobile application.</li>
-              <li><strong>Right to Erasure (Permanent Deletion):</strong> Request immediate, permanent deletion of your profile, project proofs, and contact details by contacting our Grievance Officer.</li>
-              <li><strong>Right to Withdraw Consent:</strong> Revoke authorization for recruiter outreach at any time.</li>
+              <li><strong>Right of Access &amp; Data Portability:</strong> View, update, or export a full machine-readable copy of your personal data anytime via the mobile app or API.</li>
+              <li><strong>Right to Erasure (Permanent Deletion):</strong> Permanently delete your profile, uploaded files, OAuth tokens, and applications anytime via Profile Settings or our <Link href="/delete-account" className="text-[#1f357c] font-semibold underline">Data Deletion portal</Link>.</li>
+              <li><strong>Right to Withdraw Consent &amp; Control Visibility:</strong> Toggle Public Talent Passport visibility, block direct recruiter contact reveals, or disconnect connected GitHub/Google/Meta accounts anytime.</li>
             </ul>
           </section>
 

@@ -13,6 +13,7 @@ export default function RecruiterRegisterPage() {
   const [companyName, setCompanyName] = useState('');
   const [designation, setDesignation] = useState('');
   const [phone, setPhone] = useState('');
+  const [dpdpConsent, setDpdpConsent] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,7 +31,8 @@ export default function RecruiterRegisterPage() {
         role: 'RECRUITER' as any,
         companyName,
         designation,
-      });
+        dpdpConsentAccepted: dpdpConsent,
+      } as any);
       localStorage.setItem('ftw_recruiter_token', res.token);
       localStorage.setItem('ftw_recruiter_user', JSON.stringify(res.user));
       router.replace('/discover');
@@ -163,9 +165,30 @@ export default function RecruiterRegisterPage() {
               />
             </div>
 
+            <label className="flex items-start gap-2.5 text-xs text-slate-600 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={dpdpConsent}
+                onChange={(e) => setDpdpConsent(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-[#1f357c] focus:ring-[#3e7aa7]"
+              />
+              <span>
+                I consent to Fresher2Work&apos;s{' '}
+                <Link href="/privacy" className="text-[#1f357c] font-semibold underline" target="_blank">
+                  Privacy Policy (India DPDP Act &amp; IT Act)
+                </Link>{' '}
+                and{' '}
+                <Link href="/terms" className="text-[#1f357c] font-semibold underline" target="_blank">
+                  Terms of Service
+                </Link>
+                , and agree to use candidate data strictly for legitimate hiring.
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !dpdpConsent}
               className="mt-2 flex w-full justify-center rounded-xl bg-gradient-to-r from-[#1f357c] via-[#243e8f] to-[#3e7aa7] hover:from-[#17285c] hover:to-[#326489] px-4 py-3 text-xs font-bold text-white shadow-md shadow-[#1f357c]/20 focus:outline-none focus:ring-2 focus:ring-[#3e7aa7] disabled:opacity-60 transition-all cursor-pointer"
             >
               {loading ? 'Creating Account...' : 'Register as Recruiter'}

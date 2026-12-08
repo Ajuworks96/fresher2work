@@ -136,6 +136,7 @@ export default function SuperAdminSidebarPage() {
 
   // Security & Audit Logs Modal State
   const [showAuditModal, setShowAuditModal] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [showExportModal, setShowExportModal] = useState(false);
 
   // Super Admin Direct Password Reset / Set State
@@ -245,13 +246,15 @@ export default function SuperAdminSidebarPage() {
         return res.json();
       };
 
-      const [resAnalytics, resStudents, resRecruiters, resCompanies, resPayments] = await Promise.all([
+      const [resAnalytics, resStudents, resRecruiters, resCompanies, resPayments, resAudit] = await Promise.all([
         fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/analytics`),
         fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/students`),
         fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/recruiters`).catch(() => ({ recruiters: [] })),
         fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/companies`),
         fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/payments`),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/audit-logs`).catch(() => ({ logs: [] })),
       ]);
+      setAuditLogs(resAudit?.logs || []);
 
       const studentList = resStudents.students || [];
       setAnalytics(resAnalytics);
@@ -3502,19 +3505,38 @@ export default function SuperAdminSidebarPage() {
             {/* Audit Logs List */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Recent Security & Moderation Events
+                Recent Security, Compliance &amp; Moderation Events ({auditLogs.length})
               </h4>
               <div className="space-y-2 max-h-60 overflow-y-auto text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <p className="font-bold text-slate-900">Super Admin Authentication Successful</p>
-                      <p className="text-[10px] text-slate-400 font-mono">Actor: {adminEmail} • Session Authenticated</p>
+                {auditLogs.length > 0 ? (
+                  auditLogs.slice(0, 30).map((log: any, idx: number) => (
+                    <div key={log.id || idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{log.action}: {log.details}</p>
+                          <p className="text-[10px] text-slate-400 font-mono truncate">
+                            Actor: {log.actorRole} ({log.actorId}) • IP: {log.ipHash}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                        {log.createdAt ? new Date(log.createdAt).toLocaleTimeString() : ''}
+                      </span>
                     </div>
+                  ))
+                ) : (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <div>
+                        <p className="font-bold text-slate-900">Super Admin Session Authenticated</p>
+                        <p className="text-[10px] text-slate-400 font-mono">Actor: {adminEmail || 'ADMIN'} • Signed HMAC Session</p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400">Active</span>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400">Just now</span>
-                </div>
+                )}
 
                 {placementsList.length > 0 && (
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">

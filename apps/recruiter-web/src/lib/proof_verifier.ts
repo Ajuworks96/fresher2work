@@ -9,13 +9,13 @@ function isPrivateOrBlockedIp(ip: string): boolean {
   if (!net.isIP(ip)) return true;
   if (net.isIPv4(ip)) {
     const parts = ip.split('.').map(Number);
-    if (parts[0] === 10) return true; // 10.0.0.0/8
-    if (parts[0] === 127) return true; // 127.0.0.0/8 loopback
+    if (parts[0] === 10) return true;
+    if (parts[0] === 127) return true;
     if (parts[0] === 0) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true; // link-local / cloud metadata
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true; // 172.16.0.0/12
-    if (parts[0] === 192 && parts[1] === 168) return true; // 192.168.0.0/16
-    if (parts[0] >= 224) return true; // multicast / reserved
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] >= 224) return true;
     return false;
   }
   const normalized = ip.toLowerCase();
@@ -24,7 +24,11 @@ function isPrivateOrBlockedIp(ip: string): boolean {
     normalized === '::' ||
     normalized.startsWith('fe80:') ||
     normalized.startsWith('fc') ||
-    normalized.startsWith('fd')
+    normalized.startsWith('fd') ||
+    normalized.startsWith('::ffff:127.') ||
+    normalized.startsWith('::ffff:10.') ||
+    normalized.startsWith('::ffff:192.168.') ||
+    normalized.startsWith('::ffff:169.254.')
   ) {
     return true;
   }
@@ -86,10 +90,20 @@ function buildVerificationStamp(subject: string, payload: Record<string, any>): 
 }
 
 // =============================================================================
-// 1. REAL GITHUB REPOSITORY & COMMIT FORENSICS VERIFIER
+// 1. REAL GITHUB REPOSITORY & OWNERSHIP FORENSICS VERIFIER
 // =============================================================================
+export interface GitHubVerificationOptions {
+  oauthToken?: string;
+  oauthGithubLogin?: string;
+  candidateEmail?: string;
+  challengeCode?: string;
+}
+
 export interface GitHubVerificationResult {
   verified: boolean;
+  ownershipVerified: boolean;
+  ownershipMethod: 'GITHUB_OAUTH' | 'CHALLENGE_TOKEN' | 'COMMIT_EMAIL_MATCH' | 'UNVERIFIED_PUBLIC_REPO';
+  isGenuineWork: boolean;
   provider: 'GITHUB_API';
   repoFullName: string;
   htmlUrl: string;
@@ -111,6 +125,7 @@ export interface GitHubVerificationResult {
   latestCommitSha: string | null;
   latestCommitDate: string | null;
   authorLogins: string[];
+  contributorsCount: number;
   authenticityScore: number;
   authenticityFlags: string[];
   verifiedAt: string;
@@ -119,7 +134,6 @@ export interface GitHubVerificationResult {
 
 function parseGithubRepoUrl(rawUrl: string): { owner: string; repo: string } {
   const trimmed = (rawUrl || '').trim().replace(/\.git$/, '');
-  // Handle owner/repo shorthand or full URL
   const directMatch = trimmed.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
   if (directMatch) {
     return { owner: directMatch[1], repo: directMatch[2] };
@@ -142,19 +156,23 @@ function parseGithubRepoUrl(rawUrl: string): { owner: string; repo: string } {
 
 export async function verifyGithubRepository(
   rawUrl: string,
-  oauthToken?: string
+  options?: GitHubVerificationOptions | string
 ): Promise<GitHubVerificationResult> {
+  const opts: GitHubVerificationOptions =
+    typeof options === 'string' ? { oauthToken: options } : options || {};
+
   const { owner, repo } = parseGithubRepoUrl(rawUrl);
-  const token = oauthToken || process.env.GITHUB_TOKEN || '';
+  const token = opts.oauthToken || process.env.GITHUB_TOKEN || '';
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'Fresher2Work-ProofVerifier/1.0',
+    'User-Agent': 'Fresher2Work-ProofVerifier/2.0',
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const repoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+  const repoApiBase = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const repoRes = await fetch(repoApiBase, {
     headers,
     signal: AbortSignal.timeout(9000),
   });
@@ -171,21 +189,32 @@ export async function verifyGithubRepository(
 
   const repoData = await repoRes.json();
 
-  const [commitsRes, langsRes] = await Promise.all([
-    fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=100`, {
+  const [commitsRes, langsRes, contribRes, readmeRes] = await Promise.all([
+    fetch(`${repoApiBase}/commits?per_page=100`, {
       headers,
       signal: AbortSignal.timeout(9000),
     }).catch(() => null),
-    fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/languages`, {
+    fetch(`${repoApiBase}/languages`, {
       headers,
       signal: AbortSignal.timeout(7000),
     }).catch(() => null),
+    fetch(`${repoApiBase}/contributors?per_page=30`, {
+      headers,
+      signal: AbortSignal.timeout(7000),
+    }).catch(() => null),
+    opts.challengeCode
+      ? fetch(`${repoApiBase}/readme`, {
+          headers: { ...headers, Accept: 'application/vnd.github.raw+json' },
+          signal: AbortSignal.timeout(6000),
+        }).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const commitsData: any[] = commitsRes && commitsRes.ok ? await commitsRes.json().catch(() => []) : [];
   const langsRaw: Record<string, number> = langsRes && langsRes.ok ? await langsRes.json().catch(() => ({})) : {};
+  const contribData: any[] = contribRes && contribRes.ok ? await contribRes.json().catch(() => []) : [];
+  const readmeText = readmeRes && readmeRes.ok ? await readmeRes.text().catch(() => '') : '';
 
-  // Calculate language breakdown
   const totalBytes = Object.values(langsRaw).reduce((a, b) => a + Number(b || 0), 0);
   const languages = Object.entries(langsRaw)
     .sort((a, b) => b[1] - a[1])
@@ -195,9 +224,9 @@ export async function verifyGithubRepository(
       percent: totalBytes > 0 ? Math.max(1, Math.round((Number(bytes) / totalBytes) * 100)) : 0,
     }));
 
-  // Commit history forensics
   const commitDaysSet = new Set<string>();
   const authorLoginsSet = new Set<string>();
+  const commitEmailsSet = new Set<string>();
   let minTs = Infinity;
   let maxTs = 0;
 
@@ -211,10 +240,18 @@ export async function verifyGithubRepository(
         commitDaysSet.add(dateStr.slice(0, 10));
       }
     }
-    const login = c?.author?.login || c?.commit?.author?.name;
+    const login = c?.author?.login || c?.committer?.login || c?.commit?.author?.name;
     if (login && typeof login === 'string') {
       authorLoginsSet.add(login);
     }
+    const cEmail = c?.commit?.author?.email;
+    if (cEmail && typeof cEmail === 'string') {
+      commitEmailsSet.add(cEmail.toLowerCase().trim());
+    }
+  }
+
+  for (const ct of Array.isArray(contribData) ? contribData : []) {
+    if (ct?.login) authorLoginsSet.add(String(ct.login));
   }
 
   const totalCommitsInspected = Array.isArray(commitsData) ? commitsData.length : 0;
@@ -229,7 +266,33 @@ export async function verifyGithubRepository(
   const latestCommitSha = latestCommit?.sha ? String(latestCommit.sha).slice(0, 8) : null;
   const latestCommitDate = latestCommit?.commit?.author?.date || null;
 
-  // Check if homepage URL is actually live
+  // Ownership anti-cheat check
+  const ownerLogin = String(repoData.owner?.login || owner);
+  const oauthLoginLower = (opts.oauthGithubLogin || '').toLowerCase().trim();
+  const candidateEmailLower = (opts.candidateEmail || '').toLowerCase().trim();
+  const challengeUpper = (opts.challengeCode || '').toUpperCase().trim();
+
+  const lowerAuthorLogins = Array.from(authorLoginsSet).map((l) => l.toLowerCase());
+  const oauthMatch = Boolean(
+    oauthLoginLower &&
+      (ownerLogin.toLowerCase() === oauthLoginLower || lowerAuthorLogins.includes(oauthLoginLower))
+  );
+  const emailMatch = Boolean(candidateEmailLower && commitEmailsSet.has(candidateEmailLower));
+  const challengeMatch = Boolean(
+    challengeUpper &&
+      (String(repoData.description || '').toUpperCase().includes(challengeUpper) ||
+        readmeText.toUpperCase().includes(challengeUpper))
+  );
+
+  const ownershipVerified = oauthMatch || emailMatch || challengeMatch;
+  const ownershipMethod: GitHubVerificationResult['ownershipMethod'] = oauthMatch
+    ? 'GITHUB_OAUTH'
+    : challengeMatch
+    ? 'CHALLENGE_TOKEN'
+    : emailMatch
+    ? 'COMMIT_EMAIL_MATCH'
+    : 'UNVERIFIED_PUBLIC_REPO';
+
   let homepageLive = false;
   const homepageUrl = repoData.homepage ? String(repoData.homepage).trim() : null;
   if (homepageUrl && homepageUrl.startsWith('http')) {
@@ -240,6 +303,7 @@ export async function verifyGithubRepository(
         redirect: 'follow',
         signal: AbortSignal.timeout(4500),
       });
+      await assertSafePublicHttpUrl(hpRes.url || safeHp.toString());
       homepageLive = hpRes.status < 400;
     } catch {
       homepageLive = false;
@@ -248,54 +312,72 @@ export async function verifyGithubRepository(
 
   // Objective Authenticity Scoring (0-100)
   const flags: string[] = [];
-  let score = 20; // Base for valid accessible repo
+  let score = 15;
+
+  if (ownershipMethod === 'GITHUB_OAUTH') {
+    score += 20;
+    flags.push('Ownership Verified (GitHub OAuth)');
+  } else if (ownershipMethod === 'CHALLENGE_TOKEN') {
+    score += 18;
+    flags.push('Ownership Verified (Challenge Code Match)');
+  } else if (ownershipMethod === 'COMMIT_EMAIL_MATCH') {
+    score += 15;
+    flags.push('Authorship Verified (Commit Email Match)');
+  } else {
+    flags.push('⚠️ Unverified Repo Ownership — Connect GitHub OAuth or add Challenge Code to README');
+  }
+
   if (!repoData.fork) {
-    score += 30;
+    score += 25;
     flags.push('Original Non-Fork Repo');
   } else {
-    flags.push('Forked Repository (Check Originality)');
+    flags.push('⚠️ Forked Repository (Check Originality)');
   }
 
   if (totalCommitsInspected >= 15) {
-    score += 20;
+    score += 18;
     flags.push(`${totalCommitsInspected}${totalCommitsInspected === 100 ? '+' : ''} Real Commits`);
   } else if (totalCommitsInspected >= 5) {
-    score += 12;
+    score += 10;
     flags.push(`${totalCommitsInspected} Commits Verified`);
   } else if (totalCommitsInspected <= 2) {
-    flags.push('Single/Minimal Commit History');
+    flags.push('⚠️ Single/Minimal Commit History');
   } else {
-    score += 6;
+    score += 5;
   }
 
   if (uniqueCommitDays >= 4) {
-    score += 15;
+    score += 12;
     flags.push(`Built Over ${uniqueCommitDays} Active Days`);
   } else if (uniqueCommitDays >= 2) {
-    score += 8;
+    score += 6;
   }
 
-  if (languages.length > 0) {
-    score += 8;
-  }
+  if (languages.length > 0) score += 5;
   if (homepageLive) {
-    score += 7;
+    score += 5;
     flags.push('Live Deployment Reachable');
   }
 
   const authenticityScore = Math.min(100, score);
+  const isGenuineWork = ownershipVerified && !Boolean(repoData.fork) && totalCommitsInspected >= 3;
+
   const stamp = buildVerificationStamp(repoData.full_name, {
     sha: latestCommitSha,
     commits: totalCommitsInspected,
     fork: Boolean(repoData.fork),
+    ownershipMethod,
   });
 
   return {
     verified: true,
+    ownershipVerified,
+    ownershipMethod,
+    isGenuineWork,
     provider: 'GITHUB_API',
     repoFullName: repoData.full_name,
     htmlUrl: repoData.html_url,
-    ownerLogin: repoData.owner?.login || owner,
+    ownerLogin,
     ownerAvatarUrl: repoData.owner?.avatar_url || '',
     description: repoData.description || '',
     isFork: Boolean(repoData.fork),
@@ -312,7 +394,8 @@ export async function verifyGithubRepository(
     commitSpanDays,
     latestCommitSha,
     latestCommitDate,
-    authorLogins: Array.from(authorLoginsSet).slice(0, 6),
+    authorLogins: Array.from(authorLoginsSet).slice(0, 8),
+    contributorsCount: Array.isArray(contribData) ? contribData.length : 0,
     authenticityScore,
     authenticityFlags: flags,
     ...stamp,
@@ -330,7 +413,7 @@ export async function verifyGithubProfile(rawInput: string, oauthToken?: string)
   const token = oauthToken || process.env.GITHUB_TOKEN || '';
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'Fresher2Work-ProofVerifier/1.0',
+    'User-Agent': 'Fresher2Work-ProofVerifier/2.0',
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -380,7 +463,7 @@ export async function verifyGithubProfile(rawInput: string, oauthToken?: string)
 }
 
 // =============================================================================
-// 2. LIVE WEBSITE, TECHNICAL SEO & MARKETING TRACKER (GA4 / META PIXEL) AUDITOR
+// 2. LIVE WEBSITE, SEO GENUINENESS, OWNERSHIP & MARKETING TRACKER AUDITOR
 // =============================================================================
 export interface KeywordOnPageAudit {
   keyword: string;
@@ -389,12 +472,21 @@ export interface KeywordOnPageAudit {
   inMetaDescription: boolean;
   inUrlSlug: boolean;
   occurrencesInBody: number;
+  densityPercent: number;
   serpPosition: number | null;
   serpMatchedUrl: string | null;
 }
 
+export interface WebsiteSeoAuditOptions {
+  challengeCode?: string;
+  googleVerifiedDomains?: string[];
+}
+
 export interface WebsiteSeoAuditResult {
   verified: boolean;
+  ownershipVerified: boolean;
+  ownershipMethod: 'GOOGLE_SEARCH_CONSOLE' | 'DNS_TXT_RECORD' | 'HTML_META_TAG' | 'UNVERIFIED_PUBLIC_SITE';
+  isGenuineSeoWork: boolean;
   provider: 'LIVE_HTTP_SEO_AUDIT';
   url: string;
   finalUrl: string;
@@ -408,6 +500,8 @@ export interface WebsiteSeoAuditResult {
   metaDescriptionLength: number;
   h1Count: number;
   h1Preview: string;
+  wordCount: number;
+  isIndexable: boolean;
   hasCanonical: boolean;
   hasViewport: boolean;
   hasOpenGraph: boolean;
@@ -434,6 +528,7 @@ export interface WebsiteSeoAuditResult {
   serpApiConfigured: boolean;
   seoScore: number;
   highlights: string[];
+  warnings: string[];
   verifiedAt: string;
   verificationHash: string;
 }
@@ -447,10 +542,33 @@ function stripTags(html: string): string {
     .trim();
 }
 
+async function checkDnsOwnershipChallenge(cleanDomain: string, challengeCode: string): Promise<boolean> {
+  if (!challengeCode) return false;
+  const upperCode = challengeCode.toUpperCase();
+  const candidates = [`_fresher2work.${cleanDomain}`, cleanDomain];
+  for (const host of candidates) {
+    try {
+      const txtRecords = await Promise.race([
+        dns.resolveTxt(host),
+        new Promise<string[][]>((_, rej) => setTimeout(() => rej(new Error('DNS timeout')), 3500)),
+      ]);
+      for (const chunks of txtRecords) {
+        if (chunks.join('').toUpperCase().includes(upperCode)) {
+          return true;
+        }
+      }
+    } catch {
+      // Check next record
+    }
+  }
+  return false;
+}
+
 export async function auditWebsiteAndSeo(
   rawUrl: string,
   targetKeywords: string[] = [],
-  country = 'in'
+  country = 'in',
+  options?: WebsiteSeoAuditOptions
 ): Promise<WebsiteSeoAuditResult> {
   const safeUrl = await assertSafePublicHttpUrl(rawUrl);
   const startMs = Date.now();
@@ -459,19 +577,19 @@ export async function auditWebsiteAndSeo(
     method: 'GET',
     redirect: 'follow',
     headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; Fresher2WorkVerifier/1.0; +https://fresher2work.com)',
+      'User-Agent': 'Mozilla/5.0 (compatible; Fresher2WorkVerifier/2.0; +https://fresher2work.com)',
       Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     },
     signal: AbortSignal.timeout(10000),
   });
 
   const ttfbMs = Date.now() - startMs;
-  const html = (await res.text()).slice(0, 600_000); // cap at 600KB
   const finalUrl = res.url || safeUrl.toString();
-  const parsedFinal = new URL(finalUrl);
+  // Re-validate final redirect destination to defeat HTTP 302 redirect SSRF bypasses
+  const parsedFinal = await assertSafePublicHttpUrl(finalUrl);
   const origin = parsedFinal.origin;
+  const html = (await res.text()).slice(0, 600_000);
 
-  // On-Page SEO Extraction
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? stripTags(titleMatch[1]).slice(0, 200) : '';
 
@@ -484,22 +602,59 @@ export async function auditWebsiteAndSeo(
   const h1Count = h1Matches.length;
   const h1Preview = h1Count > 0 ? stripTags(h1Matches[0][1]).slice(0, 120) : '';
 
+  const metaRobotsNoindex = /<meta[^>]+name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(html);
+  const xRobotsHeader = (res.headers.get('x-robots-tag') || '').toLowerCase().includes('noindex');
+
   const hasCanonical = /<link[^>]+rel=["']canonical["'][^>]*>/i.test(html);
   const hasViewport = /<meta[^>]+name=["']viewport["'][^>]*>/i.test(html);
   const hasOpenGraph = /<meta[^>]+property=["']og:(title|description|image)["'][^>]*>/i.test(html);
   const hasSchemaJsonLd = /type=["']application\/ld\+json["']/i.test(html);
 
-  // Check robots.txt and sitemap.xml concurrently
-  const [robotsOk, sitemapOk] = await Promise.all([
+  const cleanDomain = parsedFinal.hostname.toLowerCase().replace(/^www\./, '');
+  const challengeCode = (options?.challengeCode || '').trim();
+
+  const [robotsBody, sitemapOk, dnsChallengeFound] = await Promise.all([
     fetch(`${origin}/robots.txt`, { method: 'GET', signal: AbortSignal.timeout(4000) })
-      .then((r) => r.status === 200)
-      .catch(() => false),
+      .then(async (r) => (r.status === 200 ? (await r.text()).slice(0, 20000) : null))
+      .catch(() => null),
     fetch(`${origin}/sitemap.xml`, { method: 'GET', signal: AbortSignal.timeout(4000) })
       .then((r) => r.status === 200)
       .catch(() => false),
+    challengeCode ? checkDnsOwnershipChallenge(cleanDomain, challengeCode) : Promise.resolve(false),
   ]);
 
-  // Marketing & Analytics Tracker Extraction (GA4, GTM, Meta Pixel, Google Ads)
+  const robotsOk = robotsBody !== null;
+  const robotsBlocksAll = Boolean(robotsBody && /User-agent:\s*\*[\s\S]*?Disallow:\s*\/\s*($|\n)/i.test(robotsBody));
+  const isIndexable = !metaRobotsNoindex && !xRobotsHeader && !robotsBlocksAll;
+
+  // Ownership checks
+  const metaChallengeMatch =
+    html.match(/<meta[^>]+name=["']fresher2work-verification["'][^>]*content=["']([^"']*)["'][^>]*>/i) ||
+    html.match(/<meta[^>]+content=["']([^"']*)["'][^>]*name=["']fresher2work-verification["'][^>]*>/i);
+  const metaChallengeFound = Boolean(
+    challengeCode &&
+      ((metaChallengeMatch && metaChallengeMatch[1].trim().toUpperCase() === challengeCode.toUpperCase()) ||
+        html.toUpperCase().includes(`FRESHER2WORK-VERIFY:${challengeCode.toUpperCase()}`))
+  );
+
+  const gscDomainMatch = Boolean(
+    Array.isArray(options?.googleVerifiedDomains) &&
+      options!.googleVerifiedDomains.some((d) => {
+        const nd = String(d || '').toLowerCase().replace(/^www\./, '');
+        return nd === cleanDomain || cleanDomain.endsWith(`.${nd}`);
+      })
+  );
+
+  const ownershipVerified = gscDomainMatch || dnsChallengeFound || metaChallengeFound;
+  const ownershipMethod: WebsiteSeoAuditResult['ownershipMethod'] = gscDomainMatch
+    ? 'GOOGLE_SEARCH_CONSOLE'
+    : dnsChallengeFound
+    ? 'DNS_TXT_RECORD'
+    : metaChallengeFound
+    ? 'HTML_META_TAG'
+    : 'UNVERIFIED_PUBLIC_SITE';
+
+  // Tracker extraction
   const ga4Ids = Array.from(new Set(Array.from(html.matchAll(/\b(G-[A-Z0-9]{6,12})\b/g)).map((m) => m[1])));
   const gtmIds = Array.from(new Set(Array.from(html.matchAll(/\b(GTM-[A-Z0-9]{5,10})\b/g)).map((m) => m[1])));
   const googleAdsIds = Array.from(new Set(Array.from(html.matchAll(/\b(AW-[0-9]{7,12})\b/g)).map((m) => m[1])));
@@ -513,16 +668,13 @@ export async function auditWebsiteAndSeo(
   const metaPixelIds = Array.from(new Set([...metaPixelMatches, ...metaPixelImgMatches]));
 
   const hasMetaPixel =
-    metaPixelIds.length > 0 ||
-    html.includes('connect.facebook.net') ||
-    html.includes('fbevents.js');
+    metaPixelIds.length > 0 || html.includes('connect.facebook.net') || html.includes('fbevents.js');
   const hasGoogleAnalytics =
     ga4Ids.length > 0 ||
     gtmIds.length > 0 ||
     html.includes('googletagmanager.com/gtag/js') ||
     html.includes('google-analytics.com/analytics.js');
 
-  // CMS / Tech Stack fingerprinting
   const stack: string[] = [];
   if (html.includes('/_next/static') || html.includes('__NEXT_DATA__')) stack.push('Next.js');
   if (html.includes('wp-content/') || html.includes('wp-includes/')) stack.push('WordPress');
@@ -532,7 +684,6 @@ export async function auditWebsiteAndSeo(
   if (html.includes('website-files.com') || html.includes('webflow')) stack.push('Webflow');
   if (html.includes('tailwindcss') || html.includes('data-tailwind')) stack.push('Tailwind CSS');
 
-  // Google PageSpeed Insights API v5 (Free public endpoint, boosted by optional key)
   let pagespeedStatus: 'OK' | 'UNAVAILABLE' = 'UNAVAILABLE';
   const pagespeedScores: WebsiteSeoAuditResult['pagespeedScores'] = {
     performance: null,
@@ -544,10 +695,7 @@ export async function auditWebsiteAndSeo(
   };
 
   try {
-    const psiParams = new URLSearchParams({
-      url: finalUrl,
-      strategy: 'mobile',
-    });
+    const psiParams = new URLSearchParams({ url: finalUrl, strategy: 'mobile' });
     psiParams.append('category', 'performance');
     psiParams.append('category', 'seo');
     psiParams.append('category', 'accessibility');
@@ -558,18 +706,17 @@ export async function auditWebsiteAndSeo(
 
     const psiRes = await fetch(
       `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${psiParams.toString()}`,
-      { signal: AbortSignal.timeout(14000) }
+      { signal: AbortSignal.timeout(12000) }
     );
     if (psiRes.ok) {
       const psi = await psiRes.json();
-      const cats = psi?.lighthouseResult?.categories;
-      const audits = psi?.lighthouseResult?.audits;
+      const cats = psi.lighthouseResult?.categories;
+      const audits = psi.lighthouseResult?.audits;
       if (cats) {
         pagespeedStatus = 'OK';
         pagespeedScores.performance = cats.performance?.score != null ? Math.round(cats.performance.score * 100) : null;
         pagespeedScores.seo = cats.seo?.score != null ? Math.round(cats.seo.score * 100) : null;
-        pagespeedScores.accessibility =
-          cats.accessibility?.score != null ? Math.round(cats.accessibility.score * 100) : null;
+        pagespeedScores.accessibility = cats.accessibility?.score != null ? Math.round(cats.accessibility.score * 100) : null;
         pagespeedScores.bestPractices =
           cats['best-practices']?.score != null ? Math.round(cats['best-practices'].score * 100) : null;
         pagespeedScores.lcp = audits?.['largest-contentful-paint']?.displayValue || null;
@@ -577,19 +724,23 @@ export async function auditWebsiteAndSeo(
       }
     }
   } catch {
-    // Non-fatal: direct HTML telemetry remains intact
+    // Non-blocking
   }
 
-  // Keyword On-Page Alignment + Optional Live Google SERP Ranking Check
-  const cleanKeywords = (targetKeywords || [])
-    .map((k) => k.trim())
-    .filter((k) => k.length >= 2)
-    .slice(0, 5);
+  const cleanKeywords = targetKeywords.map((k) => k.trim()).filter((k) => k.length >= 2).slice(0, 5);
   const bodyPlain = stripTags(html).toLowerCase();
-  const domainLower = parsedFinal.hostname.toLowerCase().replace(/^www\./, '');
+  const bodyWords = bodyPlain.split(/\s+/).filter(Boolean);
+  const wordCount = bodyWords.length;
   const serpApiConfigured = Boolean(
     process.env.SERPER_API_KEY || (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_CX)
   );
+
+  const warnings: string[] = [];
+  if (!isIndexable) warnings.push('Page has noindex or robots Disallow blocking Google search indexing');
+  if (wordCount < 50) warnings.push(`Thin/Parked Page Detected (${wordCount} readable words)`);
+  if (!ownershipVerified) {
+    warnings.push('Site Ownership Unverified — Connect Search Console OAuth or add verification Meta/DNS tag');
+  }
 
   const keywordChecks: KeywordOnPageAudit[] = await Promise.all(
     cleanKeywords.map(async (kw) => {
@@ -597,18 +748,25 @@ export async function auditWebsiteAndSeo(
       const escaped = kwLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
       const occurrencesInBody = (bodyPlain.match(regex) || []).length;
+      const kwWordLen = kwLower.split(/\s+/).filter(Boolean).length || 1;
+      const densityPercent =
+        wordCount > 0 ? Number((((occurrencesInBody * kwWordLen) / wordCount) * 100).toFixed(2)) : 0;
+
+      if (densityPercent > 6 && occurrencesInBody >= 6) {
+        warnings.push(`Potential keyword stuffing detected for "${kw}" (${densityPercent}% density)`);
+      }
 
       let serpPosition: number | null = null;
       let serpMatchedUrl: string | null = null;
 
       if (process.env.SERPER_API_KEY) {
-        const rank = await querySerperRank(kw, domainLower, country).catch(() => null);
+        const rank = await querySerperRank(kw, cleanDomain, country).catch(() => null);
         if (rank) {
           serpPosition = rank.position;
           serpMatchedUrl = rank.url;
         }
       } else if (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_CX) {
-        const rank = await queryGoogleCseRank(kw, domainLower, country).catch(() => null);
+        const rank = await queryGoogleCseRank(kw, cleanDomain, country).catch(() => null);
         if (rank) {
           serpPosition = rank.position;
           serpMatchedUrl = rank.url;
@@ -622,13 +780,13 @@ export async function auditWebsiteAndSeo(
         inMetaDescription: metaDescription.toLowerCase().includes(kwLower),
         inUrlSlug: finalUrl.toLowerCase().includes(kwLower.replace(/\s+/g, '-')),
         occurrencesInBody,
+        densityPercent,
         serpPosition,
         serpMatchedUrl,
       };
     })
   );
 
-  // Compute deterministic Technical SEO Score (0-100)
   let seoScore = 0;
   if (res.status < 400) seoScore += 15;
   if (parsedFinal.protocol === 'https:') seoScore += 10;
@@ -644,14 +802,17 @@ export async function auditWebsiteAndSeo(
   if (hasSchemaJsonLd) seoScore += 6;
   if (robotsOk) seoScore += 6;
   if (sitemapOk) seoScore += 6;
+  if (!isIndexable) seoScore = Math.max(10, seoScore - 20);
 
-  // Blend PageSpeed SEO score when available
   if (pagespeedScores.seo !== null) {
     seoScore = Math.round(seoScore * 0.65 + pagespeedScores.seo * 0.35);
   }
   seoScore = Math.min(100, seoScore);
 
   const highlights: string[] = [];
+  if (ownershipMethod === 'GOOGLE_SEARCH_CONSOLE') highlights.push('Verified via Search Console OAuth');
+  else if (ownershipMethod === 'DNS_TXT_RECORD') highlights.push('Verified via DNS TXT Record');
+  else if (ownershipMethod === 'HTML_META_TAG') highlights.push('Verified via Live HTML Meta Tag');
   if (parsedFinal.protocol === 'https:') highlights.push('HTTPS SSL Active');
   if (pagespeedScores.performance !== null) {
     highlights.push(`PageSpeed Perf ${pagespeedScores.performance}/100`);
@@ -665,10 +826,14 @@ export async function auditWebsiteAndSeo(
   if (hasSchemaJsonLd) highlights.push('Schema.org JSON-LD');
   if (sitemapOk) highlights.push('XML Sitemap Live');
 
-  const stamp = buildVerificationStamp(finalUrl, { seoScore, ga4Ids, metaPixelIds });
+  const isGenuineSeoWork = ownershipVerified && res.status < 400 && isIndexable && wordCount >= 50;
+  const stamp = buildVerificationStamp(finalUrl, { seoScore, ga4Ids, metaPixelIds, ownershipMethod });
 
   return {
     verified: res.status < 400,
+    ownershipVerified,
+    ownershipMethod,
+    isGenuineSeoWork,
     provider: 'LIVE_HTTP_SEO_AUDIT',
     url: safeUrl.toString(),
     finalUrl,
@@ -682,6 +847,8 @@ export async function auditWebsiteAndSeo(
     metaDescriptionLength: metaDescription.length,
     h1Count,
     h1Preview,
+    wordCount,
+    isIndexable,
     hasCanonical,
     hasViewport,
     hasOpenGraph,
@@ -701,6 +868,40 @@ export async function auditWebsiteAndSeo(
     serpApiConfigured,
     seoScore,
     highlights,
+    warnings,
+    ...stamp,
+  };
+}
+
+/**
+ * Validates a public Meta Ad Library URL when a student showcases an ad creative before OAuth spend verification.
+ */
+export function parseMetaAdLibraryUrl(rawUrl: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim().startsWith('http') ? rawUrl.trim() : `https://${rawUrl.trim()}`);
+  } catch {
+    throw new Error('Invalid Meta Ad Library URL.');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host.endsWith('facebook.com') || !parsed.pathname.toLowerCase().includes('/ads/library')) {
+    throw new Error('Provide an official facebook.com/ads/library link.');
+  }
+  const adArchiveId = parsed.searchParams.get('id');
+  const pageId = parsed.searchParams.get('view_all_page_id');
+  if (!adArchiveId && !pageId) {
+    throw new Error('Ad Library link must include an ad "id" or "view_all_page_id" query parameter.');
+  }
+  const stamp = buildVerificationStamp(rawUrl, { adArchiveId, pageId });
+  return {
+    verified: true,
+    ownershipVerified: false,
+    isGenuineCampaign: false,
+    provider: 'META_AD_LIBRARY_LINK',
+    url: parsed.toString(),
+    adArchiveId,
+    pageId,
+    note: 'Public Ad Library link validated. Connect Meta Ads OAuth to verify real spend, CTR, and ROAS.',
     ...stamp,
   };
 }

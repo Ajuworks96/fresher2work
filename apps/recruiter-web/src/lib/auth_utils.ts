@@ -8,6 +8,20 @@ export interface AuthPayload {
   userId?: string;
   email: string;
   role: 'STUDENT' | 'RECRUITER' | 'ADMIN';
+  tv?: number;
+  exp: number;
+}
+
+export interface SignedVerificationReceipt {
+  receiptId: string;
+  studentId: string;
+  kind: 'github' | 'website' | 'meta_ads';
+  targetKey: string;
+  verificationHash: string;
+  ownershipVerified: boolean;
+  isGenuineProof: boolean;
+  payload: Record<string, any>;
+  issuedAt: string;
   exp: number;
 }
 
@@ -34,9 +48,42 @@ function getAuthSecret(): string {
     cachedAuthSecret = generated;
     return cachedAuthSecret;
   } catch {
-    // Ephemeral fallback if filesystem is read-only
     cachedAuthSecret = crypto.randomBytes(48).toString('hex');
     return cachedAuthSecret;
+  }
+}
+
+function getEncryptionKey(): Buffer {
+  return crypto.createHash('sha256').update(`ftw-vault-v1:${getAuthSecret()}`).digest();
+}
+
+/**
+ * Encrypts sensitive credentials (e.g. OAuth access tokens) at rest with AES-256-GCM.
+ */
+export function encryptSecret(plaintext: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `aes256gcm$${iv.toString('base64url')}$${tag.toString('base64url')}$${encrypted.toString('base64url')}`;
+}
+
+/**
+ * Decrypts AES-256-GCM protected credentials; returns null if tampered or invalid.
+ */
+export function decryptSecret(ciphertext?: string | null): string | null {
+  if (!ciphertext || !ciphertext.startsWith('aes256gcm$')) return null;
+  const parts = ciphertext.split('$');
+  if (parts.length !== 4) return null;
+  try {
+    const iv = Buffer.from(parts[1], 'base64url');
+    const tag = Buffer.from(parts[2], 'base64url');
+    const data = Buffer.from(parts[3], 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
   }
 }
 
@@ -47,7 +94,7 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(candidatePassword: string, storedPassword?: string | null): boolean {
-  if (!storedPassword) return false;
+  if (!storedPassword || !candidatePassword) return false;
   if (storedPassword.startsWith('scrypt$')) {
     const parts = storedPassword.split('$');
     if (parts.length !== 3) return false;
@@ -57,24 +104,38 @@ export function verifyPassword(candidatePassword: string, storedPassword?: strin
     if (derived.length !== storedBuf.length) return false;
     return crypto.timingSafeEqual(derived, storedBuf);
   }
-  // Support legacy plaintext records while migrating cleanly
   const a = Buffer.from(candidatePassword);
   const b = Buffer.from(storedPassword);
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
 
-export function createSignedToken(user: {
-  id: string;
-  userId?: string;
-  email: string;
-  role: 'STUDENT' | 'RECRUITER' | 'ADMIN';
-}, ttlDays = 14): string {
+/**
+ * Constant-time string comparison for OTPs, HMAC signatures, and challenge tokens.
+ */
+export function safeStringEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a || '', 'utf8');
+  const bb = Buffer.from(b || '', 'utf8');
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+export function createSignedToken(
+  user: {
+    id: string;
+    userId?: string;
+    email: string;
+    role: 'STUDENT' | 'RECRUITER' | 'ADMIN';
+    tokenVersion?: number;
+  },
+  ttlDays = 14
+): string {
   const payload: AuthPayload = {
     id: user.id,
     userId: user.userId || user.id,
     email: (user.email || '').toLowerCase().trim(),
     role: user.role,
+    tv: typeof user.tokenVersion === 'number' ? user.tokenVersion : 1,
     exp: Date.now() + ttlDays * 24 * 60 * 60 * 1000,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
@@ -90,9 +151,7 @@ export function verifySignedToken(token: string): AuthPayload | null {
   const sig = parts[3];
 
   const expectedSig = crypto.createHmac('sha256', getAuthSecret()).update(payloadB64).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+  if (!safeStringEqual(sig, expectedSig)) {
     return null;
   }
 
@@ -107,56 +166,54 @@ export function verifySignedToken(token: string): AuthPayload | null {
   }
 }
 
+/**
+ * Extracts authenticated user strictly from cryptographically verified tokens.
+ * Checks tokenVersion against active DB records so deleted users or password resets invalidate old sessions.
+ */
 export function extractAuthUser(
   req: NextRequest,
   studentsList: any[],
-  recruitersList: any[]
-): { id: string; userId?: string; email: string; role: 'STUDENT' | 'RECRUITER' | 'ADMIN' } | null {
+  recruitersList: any[],
+  deletedStudentIds: string[] = []
+): { id: string; userId?: string; email: string; role: 'STUDENT' | 'RECRUITER' | 'ADMIN'; tv?: number } | null {
   const authHeader = req.headers.get('authorization') || '';
   if (!authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
   if (!token) return null;
 
-  // 1. Primary: Cryptographically signed v2 token
   const verified = verifySignedToken(token);
-  if (verified) {
-    return {
-      id: verified.id,
-      userId: verified.userId,
-      email: verified.email,
-      role: verified.role,
-    };
-  }
+  if (!verified) return null;
 
-  // 2. Controlled transition fallback ONLY for existing exact active session IDs in DB
-  if (token.startsWith('ftw_recruiter_jwt_')) {
-    const recId = token.slice('ftw_recruiter_jwt_'.length).trim();
-    const matched = (recruitersList || []).find((r: any) => r.id === recId);
-    if (matched) {
-      return {
-        id: matched.id,
-        email: (matched.businessEmail || matched.email || '').toLowerCase(),
-        role: 'RECRUITER',
-      };
+  if (verified.role === 'STUDENT') {
+    if (deletedStudentIds.includes(verified.id) || (verified.userId && deletedStudentIds.includes(verified.userId))) {
+      return null;
     }
-  }
-
-  if (token.startsWith('ftw_student_jwt_')) {
-    const studentId = token.slice('ftw_student_jwt_'.length).trim();
-    const matched = (studentsList || []).find(
-      (s: any) => s.id === studentId || s.userId === studentId
+    const st = (studentsList || []).find(
+      (s: any) => s && (s.id === verified.id || s.userId === verified.id || (s.email || '').toLowerCase() === verified.email)
     );
-    if (matched) {
-      return {
-        id: matched.id,
-        userId: matched.userId || matched.id,
-        email: (matched.email || '').toLowerCase(),
-        role: 'STUDENT',
-      };
+    if (!st && verified.email !== 'reviewer@fresher2work.com') {
+      return null;
+    }
+    if (st && typeof st.tokenVersion === 'number' && (verified.tv || 1) < st.tokenVersion) {
+      return null;
+    }
+  } else if (verified.role === 'RECRUITER') {
+    const rec = (recruitersList || []).find(
+      (r: any) => r && (r.id === verified.id || (r.businessEmail || r.email || '').toLowerCase() === verified.email)
+    );
+    if (!rec) return null;
+    if (typeof rec.tokenVersion === 'number' && (verified.tv || 1) < rec.tokenVersion) {
+      return null;
     }
   }
 
-  return null;
+  return {
+    id: verified.id,
+    userId: verified.userId,
+    email: verified.email,
+    role: verified.role,
+    tv: verified.tv,
+  };
 }
 
 export function resolveAuthenticatedStudent(
@@ -164,10 +221,14 @@ export function resolveAuthenticatedStudent(
   studentsList: any[],
   usersCache?: Record<string, any>
 ): any | null {
-  if (!authUser) return null;
+  if (!authUser || authUser.role !== 'STUDENT') return null;
   const emailLower = (authUser.email || '').toLowerCase().trim();
   const byId = (studentsList || []).find(
-    (s: any) => s && (s.id === authUser.id || s.userId === authUser.id || (authUser.userId && (s.id === authUser.userId || s.userId === authUser.userId)))
+    (s: any) =>
+      s &&
+      (s.id === authUser.id ||
+        s.userId === authUser.id ||
+        (authUser.userId && (s.id === authUser.userId || s.userId === authUser.userId)))
   );
   if (byId) return byId;
 
@@ -183,4 +244,110 @@ export function resolveAuthenticatedStudent(
     }
   }
   return null;
+}
+
+/**
+ * Deterministic per-student verification challenge token used in GitHub repos, HTML <meta>, and DNS TXT records.
+ */
+export function getStudentVerificationCode(studentId: string): string {
+  const mac = crypto
+    .createHmac('sha256', getAuthSecret())
+    .update(`ftw-ownership-challenge:${studentId}`)
+    .digest('hex')
+    .slice(0, 12)
+    .toUpperCase();
+  return `FTW-AUTH-${mac}`;
+}
+
+/**
+ * Creates a server-signed audit receipt so candidates cannot tamper with or forge verification payloads.
+ */
+export function signVerificationReceipt(input: {
+  studentId: string;
+  kind: 'github' | 'website' | 'meta_ads';
+  targetKey: string;
+  verificationHash: string;
+  ownershipVerified: boolean;
+  isGenuineProof: boolean;
+  payload: Record<string, any>;
+}): string {
+  const receipt: SignedVerificationReceipt = {
+    receiptId: `rcpt_${crypto.randomBytes(10).toString('hex')}`,
+    studentId: input.studentId,
+    kind: input.kind,
+    targetKey: input.targetKey.toLowerCase().trim(),
+    verificationHash: input.verificationHash,
+    ownershipVerified: Boolean(input.ownershipVerified),
+    isGenuineProof: Boolean(input.isGenuineProof),
+    payload: input.payload,
+    issuedAt: new Date().toISOString(),
+    exp: Date.now() + 24 * 60 * 60 * 1000, // 24 hours validity to attach to project
+  };
+  const b64 = Buffer.from(JSON.stringify(receipt), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getAuthSecret()).update(`receipt:${b64}`).digest('base64url');
+  return `ftw_rcpt.${b64}.${sig}`;
+}
+
+export function verifyVerificationReceipt(
+  token: string | undefined | null,
+  expectedStudentId: string
+): SignedVerificationReceipt | null {
+  if (!token || !token.startsWith('ftw_rcpt.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const b64 = parts[1];
+  const sig = parts[2];
+  const expectedSig = crypto.createHmac('sha256', getAuthSecret()).update(`receipt:${b64}`).digest('base64url');
+  if (!safeStringEqual(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8')) as SignedVerificationReceipt;
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    if (parsed.studentId !== expectedStudentId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * In-memory sliding-window rate limiter to stop OTP brute force, credential stuffing, and API abuse.
+ */
+export function checkRateLimit(
+  bucket: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSec: number; remaining: number } {
+  const g = globalThis as any;
+  if (!g.__ftw_rate_limits) g.__ftw_rate_limits = new Map<string, number[]>();
+  const store: Map<string, number[]> = g.__ftw_rate_limits;
+
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const timestamps = (store.get(bucket) || []).filter((ts) => ts > cutoff);
+
+  if (timestamps.length >= maxRequests) {
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    store.set(bucket, timestamps);
+    return { allowed: false, retryAfterSec, remaining: 0 };
+  }
+
+  timestamps.push(now);
+  store.set(bucket, timestamps);
+
+  // Prevent unbounded memory growth across distinct IP/email keys
+  if (store.size > 5000) {
+    for (const [k, list] of store.entries()) {
+      if (list.every((ts) => ts <= cutoff)) {
+        store.delete(k);
+      }
+    }
+  }
+
+  return {
+    allowed: true,
+    retryAfterSec: 0,
+    remaining: Math.max(0, maxRequests - timestamps.length),
+  };
 }

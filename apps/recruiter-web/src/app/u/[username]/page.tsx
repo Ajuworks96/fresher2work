@@ -403,17 +403,21 @@ export default function TalentPassportPage() {
                 </div>
               )}
 
-              {apiInt.meta?.adInsights?.length > 0 && (
+              {apiInt.meta && (
                 <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Activity className="w-4 h-4 text-pink-400" />
                       Meta Ads Marketing API (90d)
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-400">Meta Live</span>
+                    <span className={`text-[10px] font-bold ${apiInt.meta.isGenuineCampaign ? 'text-emerald-400' : 'text-amber-300'}`}>
+                      {apiInt.meta.isGenuineCampaign ? 'Live Spend Verified' : 'Meta Connected'}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-300">
-                    Reach: {apiInt.meta.adInsights[0].reach} • CTR: {apiInt.meta.adInsights[0].ctr}%
+                    {apiInt.meta.adInsights?.length > 0
+                      ? `${apiInt.meta.adInsights[0].currency || 'INR'} ${apiInt.meta.totalSpend ?? apiInt.meta.adInsights[0].spend} Spend • Reach: ${apiInt.meta.adInsights[0].reach} • CTR: ${apiInt.meta.adInsights[0].ctr}%`
+                      : 'Meta Ad Account Linked'}
                   </p>
                 </div>
               )}
@@ -483,7 +487,7 @@ export default function TalentPassportPage() {
                       {/* Live GitHub Forensics Block */}
                       {gh && (
                         <div className="p-3 rounded-xl bg-slate-950/80 border border-emerald-500/30 space-y-2 text-[11px]">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-emerald-400 flex items-center gap-1.5">
                               <Code2 className="w-3.5 h-3.5" /> GitHub Forensics ({gh.authenticityScore}/100)
                             </span>
@@ -492,6 +496,13 @@ export default function TalentPassportPage() {
                           <div className="text-slate-300">
                             Repo: <strong>{gh.repoFullName}</strong> • {gh.totalCommitsInspected} commits over{' '}
                             {gh.uniqueCommitDays} active days {gh.isFork ? '• ⚠️ Forked' : '• ✓ Original Repo'}
+                          </div>
+                          <div className="text-[10px] font-semibold">
+                            {gh.ownershipVerified ? (
+                              <span className="text-emerald-300">✓ Authorship/Ownership Verified ({gh.ownershipMethod})</span>
+                            ) : (
+                              <span className="text-amber-300">⚠ Public Repo Audit Only (Ownership not linked)</span>
+                            )}
                           </div>
                           {Array.isArray(gh.languages) && gh.languages.length > 0 && (
                             <div className="flex flex-wrap gap-1">
@@ -508,11 +519,18 @@ export default function TalentPassportPage() {
                       {/* Live Website SEO & Pixel Audit Block */}
                       {seo && (
                         <div className="p-3 rounded-xl bg-slate-950/80 border border-blue-500/30 space-y-2 text-[11px]">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-blue-400 flex items-center gap-1.5">
                               <Search className="w-3.5 h-3.5" /> Live SEO Audit ({seo.seoScore}/100)
                             </span>
                             <span className="font-mono text-[10px] text-slate-400">{seo.verificationHash}</span>
+                          </div>
+                          <div className="text-[10px] font-semibold">
+                            {seo.ownershipVerified ? (
+                              <span className="text-emerald-300">✓ Domain Ownership Verified ({seo.ownershipMethod})</span>
+                            ) : (
+                              <span className="text-amber-300">⚠ Live Technical Audit Only (Unverified Site Ownership)</span>
+                            )}
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {seo.pagespeedScores?.performance != null && (
@@ -541,6 +559,41 @@ export default function TalentPassportPage() {
                                   </span>
                                 </div>
                               ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Live Meta Ads Verification Block */}
+                      {proj.metaAdsVerification && (
+                        <div className="p-3 rounded-xl bg-slate-950/80 border border-pink-500/30 space-y-2 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-pink-400 flex items-center gap-1.5">
+                              <Activity className="w-3.5 h-3.5" />
+                              {proj.metaAdsVerification.isGenuineCampaign
+                                ? 'Meta Ads Graph API Verified'
+                                : 'Meta Ad Reference'}
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {proj.metaAdsVerification.verificationHash}
+                            </span>
+                          </div>
+                          {proj.metaAdsVerification.isGenuineCampaign ? (
+                            <div className="text-slate-300 space-y-1">
+                              <div>
+                                Spend: <strong>{proj.metaAdsVerification.totalSpend}</strong> •{' '}
+                                {proj.metaAdsVerification.totalClicks} Clicks •{' '}
+                                {proj.metaAdsVerification.genuineCampaignsCount} Delivered Campaigns
+                              </div>
+                              {proj.metaAdsVerification.pixelWebsiteMatch && (
+                                <div className="text-[10px] text-emerald-300 font-semibold">
+                                  ✓ Landing Page Meta Pixel Cross-Matched with Ad Account
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-[10px] text-amber-300">
+                              {proj.metaAdsVerification.note || 'Meta Ads OAuth spend verification pending.'}
                             </div>
                           )}
                         </div>
