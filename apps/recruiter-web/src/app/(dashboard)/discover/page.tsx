@@ -78,6 +78,7 @@ export default function TalentDiscoveryPage() {
   const [hasProjectsOnly, setHasProjectsOnly] = useState(false);
   const [hasWorkSamplesOnly, setHasWorkSamplesOnly] = useState(false);
   const [hasCertificatesOnly, setHasCertificatesOnly] = useState(false);
+  const [apiVerifiedOnly, setApiVerifiedOnly] = useState(false);
   const [selectedOpportunityType, setSelectedOpportunityType] = useState('');
   const [sortBy, setSortBy] = useState<TalentSortOption>('RELEVANCE');
 
@@ -146,6 +147,7 @@ export default function TalentDiscoveryPage() {
         hasProjectsOnly: hasProjectsOnly || undefined,
         hasWorkSamplesOnly: hasWorkSamplesOnly || undefined,
         hasCertificatesOnly: hasCertificatesOnly || undefined,
+        apiVerifiedOnly: apiVerifiedOnly || undefined,
         sort: sortBy,
         page: pageToFetch,
         limit: 12,
@@ -181,6 +183,7 @@ export default function TalentDiscoveryPage() {
     hasProjectsOnly,
     hasWorkSamplesOnly,
     hasCertificatesOnly,
+    apiVerifiedOnly,
     sortBy,
   ]);
 
@@ -203,6 +206,7 @@ export default function TalentDiscoveryPage() {
     setHasProjectsOnly(false);
     setHasWorkSamplesOnly(false);
     setHasCertificatesOnly(false);
+    setApiVerifiedOnly(false);
     setSelectedOpportunityType('');
     setSortBy('RELEVANCE');
   };
@@ -570,6 +574,16 @@ export default function TalentDiscoveryPage() {
               />
               Has Projects
             </label>
+
+            <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg cursor-pointer">
+              <input
+                type="checkbox"
+                checked={apiVerifiedOnly}
+                onChange={(e) => setApiVerifiedOnly(e.target.checked)}
+                className="rounded text-emerald-600 focus:ring-emerald-500"
+              />
+              ✓ API-Verified Only
+            </label>
           </div>
 
           {(searchQuery ||
@@ -584,7 +598,8 @@ export default function TalentDiscoveryPage() {
             hasCvOnly ||
             hasProjectsOnly ||
             hasWorkSamplesOnly ||
-            hasCertificatesOnly) && (
+            hasCertificatesOnly ||
+            apiVerifiedOnly) && (
             <button
               type="button"
               onClick={resetAllFilters}
@@ -671,10 +686,15 @@ export default function TalentDiscoveryPage() {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className={`inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-bold border uppercase tracking-wider shrink-0 ${getCandidateDiscipline(student).color}`}>
                           {getCandidateDiscipline(student).label}
                         </span>
+                        {student.hasApiVerifiedProof && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md text-[9px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                            <ShieldCheck className="w-2.5 h-2.5" /> API Verified
+                          </span>
+                        )}
                         <p className="text-xs text-slate-500 font-medium truncate">
                           {student.headline || 'Fresher Graduate'}
                         </p>
@@ -1203,6 +1223,46 @@ export default function TalentDiscoveryPage() {
                           </div>
                         </div>
                         <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>
+
+                        {/* Candidate Metrics Strip */}
+                        {p.metrics && p.metrics.length > 0 && (
+                          <div className="grid grid-cols-2 gap-2">
+                            {p.metrics.map((m: any, mIdx: number) => (
+                              <div key={mIdx} className="bg-white p-2 rounded-lg border border-slate-200/80">
+                                <span className="text-xs font-black text-[#1f357c] block">{m.val}</span>
+                                <span className="text-[10px] font-semibold text-slate-500">{m.label}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Live API Verification Telemetry Strip */}
+                        {p.githubVerification && (
+                          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-[11px] text-emerald-900 space-y-1">
+                            <div className="font-extrabold flex items-center justify-between">
+                              <span>✓ GitHub Forensics: {p.githubVerification.authenticityScore}/100</span>
+                              <span className="font-mono text-[10px]">{p.githubVerification.verificationHash}</span>
+                            </div>
+                            <p className="text-[10px] text-emerald-800">
+                              {p.githubVerification.repoFullName} • {p.githubVerification.totalCommitsInspected} commits ({p.githubVerification.uniqueCommitDays} days) • {p.githubVerification.isFork ? 'Forked' : 'Original Repo'}
+                            </p>
+                          </div>
+                        )}
+
+                        {p.seoAudit && (
+                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 text-[11px] text-blue-900 space-y-1">
+                            <div className="font-extrabold flex items-center justify-between">
+                              <span>✓ Website SEO Audit: {p.seoAudit.seoScore}/100</span>
+                              <span className="font-mono text-[10px]">{p.seoAudit.verificationHash}</span>
+                            </div>
+                            <p className="text-[10px] text-blue-800">
+                              {p.seoAudit.domain}
+                              {p.seoAudit.pagespeedScores?.performance != null ? ` • PageSpeed ${p.seoAudit.pagespeedScores.performance}/100` : ''}
+                              {p.seoAudit.hasGoogleAnalytics ? ` • GA4 ${p.seoAudit.ga4Ids?.[0] || 'Active'}` : ''}
+                              {p.seoAudit.hasMetaPixel ? ` • Meta Pixel ${p.seoAudit.metaPixelIds?.[0] || 'Active'}` : ''}
+                            </p>
+                          </div>
+                        )}
 
                         {/* Tools Used Chips */}
                         {p.toolsUsed && p.toolsUsed.length > 0 && (

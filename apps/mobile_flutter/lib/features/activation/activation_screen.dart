@@ -562,6 +562,17 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           ),
                         ),
                       ),
+                      TextButton(
+                        onPressed: _proceedToDashboard,
+                        child: Text(
+                          'Build & Verify Proofs First (Free) →',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       Center(
                         child: Wrap(

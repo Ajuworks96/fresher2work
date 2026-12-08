@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Compass, BookmarkCheck, Building2, LogOut, ShieldCheck } from 'lucide-react';
+import { Compass, BookmarkCheck, Building2, LogOut, Briefcase } from 'lucide-react';
 
 export default function DashboardLayout({
   children,
@@ -72,6 +72,7 @@ export default function DashboardLayout({
 
   const navItems = [
     { label: 'Talent Discovery', href: '/discover', icon: Compass },
+    { label: 'Jobs & Proof Tasks', href: '/jobs', icon: Briefcase },
     { label: 'Saved Shortlists', href: '/shortlists', icon: BookmarkCheck },
     { label: 'Company Profile', href: '/company', icon: Building2 },
   ];
@@ -147,6 +148,8 @@ export default function DashboardLayout({
             <h1 className="text-base font-extrabold text-[#1f357c]">
               {pathname === '/discover'
                 ? 'Talent Discovery Hub'
+                : pathname === '/jobs'
+                ? 'Hiring Openings & Proof Challenges'
                 : pathname === '/shortlists'
                 ? 'Saved Candidates'
                 : 'Company & Employer Profile'}
@@ -154,6 +157,8 @@ export default function DashboardLayout({
             <p className="text-xs text-slate-500">
               {pathname === '/discover'
                 ? 'Discover verified fresher portfolios with live proof-of-work'
+                : pathname === '/jobs'
+                ? 'Post verified job openings and practical proof tasks for candidates'
                 : pathname === '/shortlists'
                 ? 'Manage shortlists and contact candidates'
                 : 'Verified employer profile and organization settings'}

@@ -9,6 +9,7 @@ class DomainJobCategory {
 }
 
 class ProofItem {
+  final String id;
   final String categoryBadge;
   final String title;
   final String subtitle;
@@ -18,12 +19,18 @@ class ProofItem {
   final String linkText;
   final List<String> tags;
   final List<String> attachedFiles;
+  final List<Map<String, dynamic>> attachedFileDetails;
   final String candidateName;
   final String avatarUrl;
   final double rating;
   final int reviewCount;
+  final bool isApiVerified;
+  final Map<String, dynamic>? githubVerification;
+  final Map<String, dynamic>? seoAudit;
+  final String? verificationHash;
 
   const ProofItem({
+    this.id = '',
     required this.categoryBadge,
     required this.title,
     required this.subtitle,
@@ -33,14 +40,20 @@ class ProofItem {
     required this.linkText,
     required this.tags,
     required this.attachedFiles,
+    this.attachedFileDetails = const [],
     this.candidateName = 'Candidate',
     this.avatarUrl = '',
     this.rating = 5.0,
     this.reviewCount = 0,
+    this.isApiVerified = false,
+    this.githubVerification,
+    this.seoAudit,
+    this.verificationHash,
   });
 
   Map<String, dynamic> toJson() {
     return {
+      if (id.isNotEmpty) 'id': id,
       'categoryBadge': categoryBadge,
       'title': title,
       'subtitle': subtitle,
@@ -50,30 +63,70 @@ class ProofItem {
       'linkText': linkText,
       'tags': tags,
       'attachedFiles': attachedFiles,
+      'attachedFileDetails': attachedFileDetails,
       'candidateName': candidateName,
       'avatarUrl': avatarUrl,
       'rating': rating,
       'reviewCount': reviewCount,
+      'isApiVerified': isApiVerified,
+      if (githubVerification != null) 'githubVerification': githubVerification,
+      if (seoAudit != null) 'seoAudit': seoAudit,
+      if (verificationHash != null) 'verificationHash': verificationHash,
     };
   }
 
   factory ProofItem.fromJson(Map<String, dynamic> json) {
+    final rawFiles = (json['attachedFiles'] as List? ?? []);
+    final fileNames = <String>[];
+    final fileDetails = <Map<String, dynamic>>[];
+
+    for (final f in rawFiles) {
+      if (f is String) {
+        fileNames.add(f);
+      } else if (f is Map) {
+        final m = Map<String, dynamic>.from(f);
+        fileNames.add((m['name'] ?? 'File').toString());
+        fileDetails.add(m);
+      }
+    }
+    if (fileDetails.isEmpty && json['attachedFileDetails'] is List) {
+      for (final d in (json['attachedFileDetails'] as List)) {
+        if (d is Map) fileDetails.add(Map<String, dynamic>.from(d));
+      }
+    }
+
     return ProofItem(
-      categoryBadge: json['categoryBadge'] ?? '',
-      title: json['title'] ?? '',
-      subtitle: json['subtitle'] ?? '',
+      id: (json['id'] ?? '').toString(),
+      categoryBadge: (json['categoryBadge'] ??
+              ((json['techStack'] is List && (json['techStack'] as List).isNotEmpty)
+                  ? (json['techStack'] as List).first
+                  : 'Proof'))
+          .toString(),
+      title: (json['title'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? json['description'] ?? '').toString(),
       metrics: (json['metrics'] as List? ?? [])
-          .map((m) => Map<String, String>.from(m as Map))
+          .whereType<Map>()
+          .map((m) => Map<String, String>.from(m.map((k, v) => MapEntry(k.toString(), v.toString()))))
           .toList(),
-      personalPortfolioUrl: json['personalPortfolioUrl'] ?? '',
-      clientProjectUrl: json['clientProjectUrl'] ?? '',
-      linkText: json['linkText'] ?? 'View Proof',
-      tags: List<String>.from(json['tags'] ?? []),
-      attachedFiles: List<String>.from(json['attachedFiles'] ?? []),
-      candidateName: json['candidateName'] ?? 'Candidate',
-      avatarUrl: json['avatarUrl'] ?? '',
+      personalPortfolioUrl:
+          (json['personalPortfolioUrl'] ?? json['projectLink'] ?? json['githubRepoUrl'] ?? '').toString(),
+      clientProjectUrl: (json['clientProjectUrl'] ?? json['liveDemoUrl'] ?? '').toString(),
+      linkText: (json['linkText'] ?? 'View Proof').toString(),
+      tags: List<String>.from((json['tags'] ?? json['techStack'] ?? []).map((e) => e.toString())),
+      attachedFiles: fileNames,
+      attachedFileDetails: fileDetails,
+      candidateName: (json['candidateName'] ?? 'Candidate').toString(),
+      avatarUrl: (json['avatarUrl'] ?? '').toString(),
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
-      reviewCount: json['reviewCount'] ?? 0,
+      reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
+      isApiVerified: json['isApiVerified'] == true ||
+          json['githubVerification'] != null ||
+          json['seoAudit'] != null,
+      githubVerification: json['githubVerification'] is Map
+          ? Map<String, dynamic>.from(json['githubVerification'] as Map)
+          : null,
+      seoAudit: json['seoAudit'] is Map ? Map<String, dynamic>.from(json['seoAudit'] as Map) : null,
+      verificationHash: json['verificationHash']?.toString(),
     );
   }
 }

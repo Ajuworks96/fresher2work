@@ -80,14 +80,24 @@ export interface StudentProject {
   studentId: string;
   title: string;
   description: string;
+  categoryBadge?: string;
   role?: string;
   toolsUsed: string[];
   skillsDemonstrated: string[];
   projectLink?: string;
   liveDemoUrl?: string;
   githubRepoUrl?: string;
+  personalPortfolioUrl?: string;
+  clientProjectUrl?: string;
   mediaUrls: string[];
+  attachedFiles?: string[];
+  metrics?: { label: string; val: string }[];
   techStack: string[];
+  isApiVerified?: boolean;
+  githubVerification?: any;
+  seoAudit?: any;
+  verifiedAt?: string;
+  verificationHash?: string;
   orderIndex: number;
 }
 
@@ -198,8 +208,32 @@ export interface StudentProfile {
   preferences?: StudentPreferences;
   isHired?: boolean;
   placement?: PlacementRecord;
+  apiIntegrations?: {
+    github?: any;
+    google?: any;
+    meta?: any;
+  };
+  hasApiVerifiedProof?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface JobChallenge {
+  id: string;
+  recruiterId: string;
+  companyId: string;
+  companyName: string;
+  companyWebsite?: string;
+  roleTitle: string;
+  domainId: string;
+  location: string;
+  workMode: string;
+  salaryRange: string;
+  proofRequirement: string;
+  challengePrompt: string;
+  tags: string[];
+  applicantsCount?: number;
+  createdAt: string;
 }
 
 /**
@@ -299,6 +333,7 @@ export interface TalentSearchFilter {
   hasProjectsOnly?: boolean;
   hasWorkSamplesOnly?: boolean;
   hasCertificatesOnly?: boolean;
+  apiVerifiedOnly?: boolean;
   sort?: TalentSortOption;
   page?: number;
   limit?: number;

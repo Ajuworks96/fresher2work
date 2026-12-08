@@ -290,6 +290,7 @@ export class FresherToWorkApiClient {
     if (filter.hasProjectsOnly) params.set('hasProjectsOnly', 'true');
     if (filter.hasWorkSamplesOnly) params.set('hasWorkSamplesOnly', 'true');
     if (filter.hasCertificatesOnly) params.set('hasCertificatesOnly', 'true');
+    if (filter.apiVerifiedOnly) params.set('apiVerifiedOnly', 'true');
 
     filter.skills?.forEach((s) => params.append('skills', s));
     filter.roles?.forEach((r) => params.append('roles', r));
@@ -358,6 +359,33 @@ export class FresherToWorkApiClient {
     return this.request('/api/v1/discovery/recruiter/me', {
       method: 'PUT',
       body: JSON.stringify(data),
+    });
+  }
+
+  // Hiring Openings & Proof Challenges
+  async getRecruiterJobs(): Promise<{ jobs: any[] }> {
+    return this.request('/api/v1/discovery/jobs');
+  }
+
+  async createRecruiterJob(data: {
+    roleTitle: string;
+    domainId: string;
+    location: string;
+    workMode: string;
+    salaryRange: string;
+    proofRequirement: string;
+    challengePrompt: string;
+    tags: string[];
+  }): Promise<{ success: boolean; job: any }> {
+    return this.request('/api/v1/discovery/jobs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteRecruiterJob(jobId: string): Promise<{ success: boolean }> {
+    return this.request(`/api/v1/discovery/jobs/${jobId}`, {
+      method: 'DELETE',
     });
   }
 

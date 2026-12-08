@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../home/home_feed_screen.dart';
+import '../jobs/recruiter_matches_screen.dart';
 import '../projects/proof_of_work_screen.dart';
 import '../profile/profile_screen.dart';
 
@@ -42,6 +43,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final screens = [
       HomeFeedScreen(onNavigateTab: _onTabTapped),
       const ProofOfWorkScreen(),
+      const RecruiterMatchesScreen(),
       const ProfileScreen(),
     ];
 
@@ -121,7 +123,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 children: [
                   _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, 'Home'),
                   _buildNavItem(1, Icons.folder_special_rounded, Icons.folder_special_outlined, 'Proof Hub'),
-                  _buildNavItem(2, Icons.person_rounded, Icons.person_outline_rounded, 'Profile'),
+                  _buildNavItem(2, Icons.work_rounded, Icons.work_outline_rounded, 'Jobs'),
+                  _buildNavItem(3, Icons.person_rounded, Icons.person_outline_rounded, 'Profile'),
                 ],
               ),
             ),

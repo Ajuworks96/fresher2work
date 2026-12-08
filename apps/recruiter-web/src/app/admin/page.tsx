@@ -237,12 +237,20 @@ export default function SuperAdminSidebarPage() {
     try {
       const headers = { Authorization: `Bearer ${effectiveToken}` };
 
+      const fetchJsonOrAuthErr = async (url: string) => {
+        const res = await fetch(url, { headers });
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('SESSION_EXPIRED');
+        }
+        return res.json();
+      };
+
       const [resAnalytics, resStudents, resRecruiters, resCompanies, resPayments] = await Promise.all([
-        fetch(`${apiUrl}/api/v1/admin/analytics`, { headers }).then((r) => r.json()),
-        fetch(`${apiUrl}/api/v1/admin/students`, { headers }).then((r) => r.json()),
-        fetch(`${apiUrl}/api/v1/admin/recruiters`, { headers }).then((r) => r.json()).catch(() => ({ recruiters: [] })),
-        fetch(`${apiUrl}/api/v1/admin/companies`, { headers }).then((r) => r.json()),
-        fetch(`${apiUrl}/api/v1/admin/payments`, { headers }).then((r) => r.json()),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/analytics`),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/students`),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/recruiters`).catch(() => ({ recruiters: [] })),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/companies`),
+        fetchJsonOrAuthErr(`${apiUrl}/api/v1/admin/payments`),
       ]);
 
       const studentList = resStudents.students || [];
@@ -397,6 +405,12 @@ export default function SuperAdminSidebarPage() {
         if (updated) setInspectingCandidate(updated);
       }
     } catch (err: any) {
+      if (err?.message === 'SESSION_EXPIRED') {
+        localStorage.removeItem('ftw_admin_token');
+        setToken(null);
+        setError('Your administrator session expired. Please sign in again.');
+        return;
+      }
       setError('Telemetry sync error: ' + err.message);
     } finally {
       setLoading(false);

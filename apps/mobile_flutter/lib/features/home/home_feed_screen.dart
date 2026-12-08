@@ -25,6 +25,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   bool _isActivated = false;
   final TextEditingController _searchController = TextEditingController();
   List<ProofItem> _storedProofs = [];
+  Map<String, dynamic> _insights = const {};
   String _filterCategory = 'All';
 
   static const List<String> _filterOptions = ['All', 'Meta Ads', 'SEO', 'Website', 'Video', 'Design', 'Analytics', 'Content'];
@@ -43,9 +44,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 
   Future<void> _loadState() async {
     final domain = await StorageService.getSelectedDomain();
-    final proofs = await StorageService.getStoredProofs(domain);
+    var proofs = await StorageService.getStoredProofs(domain);
     final user = await StorageService.getUser() ?? {};
-    
+
     String name = (user['fullName'] as String?) ?? '';
     String? avUrl = user['avatarUrl'] as String?;
     String? avLocal = user['avatarLocalPath'] as String?;
@@ -63,6 +64,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       });
     }
 
+    Map<String, dynamic> insightsData = _insights;
+
     try {
       final profile = await ApiService.getStudentProfile();
       final st = profile['student'] ?? profile['profile'] ?? profile;
@@ -71,6 +74,12 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       }
       if (avUrl == null && avLocal == null && st['avatarUrl'] != null && (st['avatarUrl'] as String).isNotEmpty) {
         avUrl = st['avatarUrl'];
+      }
+      if (st['projects'] is List && (st['projects'] as List).isNotEmpty) {
+        proofs = (st['projects'] as List)
+            .whereType<Map>()
+            .map((e) => ProofItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
       }
       // Payment check: ONLY isActivated (payment flag). Admin moderation/verification does NOT bypass payment.
       if (st['isActivated'] == true ||
@@ -81,6 +90,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       }
     } catch (_) {}
 
+    try {
+      final res = await ApiService.getStudentInsights();
+      if (res.isNotEmpty) {
+        insightsData = res;
+      }
+    } catch (_) {}
+
     if (mounted) {
       setState(() {
         _currentDomainId = domain;
@@ -88,6 +104,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         _avatarUrl = avUrl;
         _avatarLocalPath = avLocal;
         _storedProofs = proofs;
+        _insights = insightsData;
         _isActivated = isAct;
       });
     }
@@ -114,7 +131,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: () => widget.onNavigateTab(2),
+                    onTap: () => widget.onNavigateTab(3),
                     child: Container(
                       width: 42,
                       height: 42,
@@ -374,7 +391,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
+              _buildRecruiterRadarStrip(),
+              const SizedBox(height: 18),
 
               // Domain-Specific Subject Pills (Matching Reference Image 1)
               Row(
@@ -545,7 +564,101 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     return list;
   }
 
+  Widget _buildRecruiterRadarStrip() {
+    final totalViews = (_insights['totalViews'] as int?) ?? 0;
+    final shortlisted = (_insights['shortlistedByCount'] as int?) ?? 0;
+    final verifiedCount = (_insights['verifiedProofsCount'] as int?) ??
+        _storedProofs.where((p) => p.isApiVerified).length;
+
+    return GestureDetector(
+      onTap: _showNotificationsSheet,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.borderSubtle),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.radar_rounded,
+                size: 18,
+                color: AppColors.bluePrimary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Recruiter Radar',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  Text(
+                    '$totalViews views • $shortlisted shortlists • $verifiedCount API verified',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            GestureDetector(
+              onTap: () => widget.onNavigateTab(2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Live Jobs →',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF047857),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showNotificationsSheet() {
+    final recentViews = (_insights['recentViews'] is List)
+        ? (_insights['recentViews'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final totalViews = (_insights['totalViews'] as int?) ?? 0;
+    final shortlisted = (_insights['shortlistedByCount'] as int?) ?? 0;
+    final verifiedCount = (_insights['verifiedProofsCount'] as int?) ??
+        _storedProofs.where((p) => p.isApiVerified).length;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -573,10 +686,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.notifications_rounded, color: AppColors.bluePrimary, size: 22),
+                const Icon(Icons.radar_rounded, color: AppColors.bluePrimary, size: 22),
                 const SizedBox(width: 10),
                 Text(
-                  'Notifications',
+                  'Recruiter Radar & Alerts',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
@@ -595,15 +708,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: AppColors.bluePrimary, size: 20),
+                  const Icon(Icons.insights_rounded, color: AppColors.bluePrimary, size: 20),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'You will receive notifications here when recruiters shortlist or view your profile.',
+                      '$totalViews Passport Views • $shortlisted Shortlists • $verifiedCount API-Verified Proofs',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         color: AppColors.bluePrimary,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         height: 1.4,
                       ),
                     ),
@@ -612,50 +725,110 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFECFDF5),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 20),
+            if (recentViews.isNotEmpty)
+              ...recentViews.take(4).map((v) {
+                final company = (v['company'] as String?) ?? 'Verified Recruiter';
+                final viewerType = (v['viewerType'] as String?) ?? 'Recruiter View';
+                final viewedAt = (v['viewedAt'] as String?) ?? '';
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.borderSubtle),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your profile is now discoverable!',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textDark,
-                          ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEFF6FF),
+                          shape: BoxShape.circle,
                         ),
-                        Text(
-                          'HRs can now view and shortlist your profile.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11.5,
-                            color: AppColors.textMuted,
-                          ),
+                        child: const Icon(Icons.visibility_rounded, color: AppColors.bluePrimary, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              company,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                            Text(
+                              viewedAt.isNotEmpty ? '$viewerType • ${viewedAt.split('T').first}' : viewerType,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                );
+              })
+            else
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _isActivated ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _isActivated ? Icons.verified_rounded : Icons.tips_and_updates_rounded,
+                        color: _isActivated ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isActivated
+                                ? 'Your profile is discoverable!'
+                                : 'Verify proofs & boost visibility',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          Text(
+                            _isActivated
+                                ? 'Recruiters viewing your Talent Passport appear here live.'
+                                : 'Run GitHub & Site SEO verification on your proofs to rank higher in HR searches.',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -896,6 +1069,26 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.success,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: proof.isApiVerified
+                                  ? const Color(0xFFECFDF5)
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              proof.isApiVerified ? '✓ API Verified' : 'Submitted',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: proof.isApiVerified
+                                    ? const Color(0xFF047857)
+                                    : AppColors.textMuted,
                               ),
                             ),
                           ),

@@ -247,6 +247,34 @@ class ApiService {
   // CV & FILE STORAGE
   // ===========================================================================
 
+  // ===========================================================================
+  // REAL FILE UPLOAD (CV, Proof Images, Reports -> Live Server Storage)
+  // ===========================================================================
+
+  static Future<Map<String, dynamic>> uploadFile({
+    required String filePath,
+    required String fileName,
+    List<int>? bytes,
+  }) async {
+    final uri = Uri.parse('$baseUrl/storage/upload');
+    final request = http.MultipartRequest('POST', uri);
+    final token = await StorageService.getToken();
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (bytes != null && bytes.isNotEmpty) {
+      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+    } else if (filePath.isNotEmpty) {
+      request.files.add(await http.MultipartFile.fromPath('file', filePath, filename: fileName));
+    } else {
+      throw ApiException('Could not read file data from device.', 400);
+    }
+
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    return _parseResponse(response);
+  }
+
   static Future<Map<String, dynamic>> getSignedUploadUrl({
     required String fileName,
     required String fileType,
@@ -260,6 +288,108 @@ class ApiService {
         'fileType': fileType,
         'fileSize': fileSize,
       }),
+    );
+    return _parseResponse(response);
+  }
+
+  // ===========================================================================
+  // LIVE PROOF VERIFICATION ENGINE (GITHUB, SEO, PIXELS, GA4, META)
+  // ===========================================================================
+
+  static Future<Map<String, dynamic>> verifyGithubRepo(
+    String repoUrl, {
+    bool saveToProfile = true,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/verify/github'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'repoUrl': repoUrl.trim(),
+        'saveToProfile': saveToProfile,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> verifyGithubProfile(
+    String username, {
+    bool saveToProfile = true,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/verify/github'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'username': username.trim(),
+        'saveToProfile': saveToProfile,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> auditWebsiteSeo(
+    String url, {
+    List<String>? keywords,
+    bool saveToProfile = true,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/verify/website'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'url': url.trim(),
+        if (keywords != null && keywords.isNotEmpty) 'keywords': keywords,
+        'saveToProfile': saveToProfile,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getIntegrationsStatus() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/integrations/status'),
+      headers: await _headers(),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getStudentInsights() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/students/me/insights'),
+      headers: await _headers(),
+    );
+    return _parseResponse(response);
+  }
+
+  // ===========================================================================
+  // LIVE HIRING OPENINGS & PROOF CHALLENGES
+  // ===========================================================================
+
+  static Future<Map<String, dynamic>> getJobs({String? domain}) async {
+    final uri = Uri.parse('$baseUrl/jobs').replace(
+      queryParameters: domain != null && domain.isNotEmpty ? {'domain': domain} : null,
+    );
+    final response = await http.get(uri, headers: await _headers(withAuth: false));
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> applyToJob(String jobId, {String? note}) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/jobs/$jobId/apply'),
+      headers: await _headers(),
+      body: jsonEncode({
+        if (note != null && note.isNotEmpty) 'note': note,
+      }),
+    );
+    return _parseResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> updateProject(
+    String projectId,
+    Map<String, dynamic> updates,
+  ) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/students/me/projects/$projectId'),
+      headers: await _headers(),
+      body: jsonEncode(updates),
     );
     return _parseResponse(response);
   }

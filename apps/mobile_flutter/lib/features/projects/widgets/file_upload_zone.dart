@@ -2,19 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/api_service.dart';
 
 class UploadedFileModel {
   final String name;
   final String size;
   final String extension;
+  final String? url;
   final bool isUploaded;
 
   UploadedFileModel({
     required this.name,
     required this.size,
     required this.extension,
+    this.url,
     this.isUploaded = true,
   });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'size': size,
+        'extension': extension,
+        if (url != null && url!.isNotEmpty) 'url': url,
+      };
 }
 
 class FileUploadZone extends StatefulWidget {
@@ -63,7 +73,8 @@ class _FileUploadZoneState extends State<FileUploadZone> {
       final result = await FilePicker.platform.pickFiles(
         allowMultiple: !widget.isResumeMode,
         type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
+        withData: true,
       );
 
       if (result != null && result.files.isNotEmpty) {
@@ -73,31 +84,39 @@ class _FileUploadZoneState extends State<FileUploadZone> {
               ? '${(f.size / (1024 * 1024)).toStringAsFixed(1)} MB'
               : '$sizeKb KB';
           final ext = f.extension?.toUpperCase() ?? 'FILE';
-          
-          if (widget.isResumeMode) {
-            _files = [
-              UploadedFileModel(
-                name: f.name,
-                size: sizeStr,
-                extension: ext,
-                isUploaded: true,
-              )
-            ];
-          } else {
-            _files.add(
-              UploadedFileModel(
-                name: f.name,
-                size: sizeStr,
-                extension: ext,
-                isUploaded: true,
-              ),
+
+          String? uploadedUrl;
+          bool uploadedOk = false;
+          try {
+            final res = await ApiService.uploadFile(
+              filePath: f.path ?? '',
+              fileName: f.name,
+              bytes: f.bytes,
             );
+            uploadedUrl = (res['fileUrl'] ?? res['url'])?.toString();
+            uploadedOk = uploadedUrl != null && uploadedUrl.isNotEmpty;
+          } catch (_) {
+            uploadedOk = false;
+          }
+
+          final model = UploadedFileModel(
+            name: f.name,
+            size: sizeStr,
+            extension: ext,
+            url: uploadedUrl,
+            isUploaded: uploadedOk,
+          );
+
+          if (widget.isResumeMode) {
+            _files = [model];
+          } else {
+            _files.add(model);
           }
         }
         widget.onFilesChanged(_files);
       }
     } catch (_) {
-      // In case picker is cancelled or restricted in restricted environments
+      // In case picker is cancelled
     } finally {
       if (mounted) {
         setState(() => _isPicking = false);
@@ -312,14 +331,18 @@ class _FileUploadZoneState extends State<FileUploadZone> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(Icons.check_circle_rounded, size: 12, color: AppColors.success),
+                              Icon(
+                                file.url != null ? Icons.cloud_done_rounded : Icons.check_circle_rounded,
+                                size: 12,
+                                color: file.url != null ? AppColors.success : Colors.amber.shade700,
+                              ),
                               const SizedBox(width: 3),
                               Text(
-                                'Selected',
+                                file.url != null ? 'Uploaded Live' : 'Attached Locally',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.success,
+                                  color: file.url != null ? AppColors.success : Colors.amber.shade800,
                                 ),
                               ),
                             ],

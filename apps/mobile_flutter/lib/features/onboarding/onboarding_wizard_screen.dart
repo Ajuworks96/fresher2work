@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/domain_constants.dart';
+import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
 import '../navigation/main_navigation_screen.dart';
 import '../projects/widgets/file_upload_zone.dart';
@@ -50,6 +51,49 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
     final nav = Navigator.of(context);
     if (_currentStep == 1) {
       await StorageService.setSelectedDomain(_selectedDomain);
+    }
+
+    if (_currentStep == 2) {
+      final college = _collegeController.text.trim();
+      final workUrl = _workUrlController.text.trim();
+      final metric = _metricController.text.trim();
+      final domainObj = DomainConstants.getDomainById(_selectedDomain);
+
+      if (college.isNotEmpty) {
+        ApiService.updateStudentProfile({'college': college}).catchError((_) => <String, dynamic>{});
+        final u = await StorageService.getUser() ?? {};
+        u['college'] = college;
+        await StorageService.saveUser(u);
+      }
+
+      if (workUrl.isNotEmpty || metric.isNotEmpty || _attachedFiles.isNotEmpty) {
+        final proof = ProofItem(
+          categoryBadge: domainObj.shortTitle,
+          title: '${domainObj.shortTitle} Showcase Proof',
+          subtitle: metric.isNotEmpty ? 'Key Result: $metric' : 'Submitted onboarding proof of work.',
+          metrics: metric.isNotEmpty ? [{'label': 'Key Result', 'val': metric}] : [],
+          personalPortfolioUrl: workUrl,
+          linkText: 'View Proof',
+          tags: [domainObj.shortTitle],
+          attachedFiles: _attachedFiles.map((f) => f.name).toList(),
+          attachedFileDetails: _attachedFiles.map((f) => f.toJson()).toList(),
+        );
+        final existing = await StorageService.getStoredProofs(_selectedDomain);
+        existing.insert(0, proof);
+        await StorageService.saveStoredProofs(_selectedDomain, existing.map((p) => p.toJson()).toList());
+
+        ApiService.addProject({
+          'title': proof.title,
+          'description': proof.subtitle,
+          'categoryBadge': proof.categoryBadge,
+          'metrics': proof.metrics,
+          'personalPortfolioUrl': workUrl,
+          'projectLink': workUrl,
+          'liveDemoUrl': workUrl,
+          'techStack': [domainObj.shortTitle],
+          'attachedFiles': _attachedFiles.map((f) => f.toJson()).toList(),
+        }).catchError((_) => <String, dynamic>{});
+      }
     }
 
     if (_currentStep < 3) {

@@ -123,20 +123,24 @@ class _CompleteProfileSetupScreenState extends State<CompleteProfileSetupScreen>
           'name': f.name,
           'size': f.size,
           'extension': f.extension,
+          if (f.url != null && f.url!.isNotEmpty) 'url': f.url,
         }).toList();
         await StorageService.saveResumeDocs(resumeDocsData);
       }
 
-      // 1. Persist Profile details to Express API -> Prisma -> Supabase PostgreSQL
+      // 1. Persist Profile details to Backend API
       final profilePayload = <String, dynamic>{
         'headline': roleTitle,
         'portfolioUrl': portfolio,
+        'college': _collegeController.text.trim(),
         'about': 'Specialized in $_selectedNiche',
       };
       if (resumeDocsData.isNotEmpty) {
         profilePayload['resumeDocs'] = resumeDocsData;
         profilePayload['cvFileName'] = resumeDocsData.first['name'];
-        profilePayload['cvFileUrl'] = 'https://assets.fresher2work.com/resumes/${Uri.encodeComponent(resumeDocsData.first['name'] as String)}';
+        if (resumeDocsData.first['url'] != null) {
+          profilePayload['cvFileUrl'] = resumeDocsData.first['url'];
+        }
       }
       await ApiService.updateStudentProfile(profilePayload);
 

@@ -28,8 +28,8 @@ export default function PublicProfilePage() {
     if (!slug) return;
     const fetchProfile = async () => {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-        const res = await fetch(`${apiUrl}/api/v1/students/p/${slug}`);
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+        const res = await fetch(`${apiUrl}/api/v1/students/p/${encodeURIComponent(slug)}`);
         if (!res.ok) {
           throw new Error('Profile not found or not currently public.');
         }

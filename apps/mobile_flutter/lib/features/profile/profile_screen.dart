@@ -134,6 +134,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isActivated = false;
   List<ProofItem> _storedProofs = [];
   List<UploadedFileModel> _resumeDocs = [];
+  Map<String, dynamic> _apiIntegrations = const {};
+  String _username = '';
+  int _totalProfileViews = 0;
 
   @override
   void initState() {
@@ -167,6 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'name': f.name,
       'size': f.size,
       'extension': f.extension,
+      if (f.url != null && f.url!.isNotEmpty) 'url': f.url,
     }).toList();
     await StorageService.saveResumeDocs(data);
 
@@ -175,7 +179,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     user['resumeDocs'] = data;
     if (data.isNotEmpty) {
       user['cvFileName'] = data.first['name'];
-      user['cvFileUrl'] = 'https://assets.fresher2work.com/resumes/${Uri.encodeComponent(data.first['name'] as String)}';
+      if (data.first['url'] != null) {
+        user['cvFileUrl'] = data.first['url'];
+      }
     }
     await StorageService.saveUser(user);
 
@@ -184,7 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ApiService.updateStudentProfile({
         'resumeDocs': data,
         'cvFileName': data.first['name'],
-        'cvFileUrl': user['cvFileUrl'],
+        if (user['cvFileUrl'] != null) 'cvFileUrl': user['cvFileUrl'],
       }).catchError((_) => <String, dynamic>{});
     }
 
@@ -360,6 +366,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         loadedLocations = (st['preferredLocations'] as List).map((e) => e.toString()).toList();
       }
 
+      List<ProofItem> resolvedProofs = proofs;
+      if (st['projects'] is List && (st['projects'] as List).isNotEmpty) {
+        resolvedProofs = (st['projects'] as List)
+            .whereType<Map>()
+            .map((e) => ProofItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      final integrationsMap = st['apiIntegrations'] is Map
+          ? Map<String, dynamic>.from(st['apiIntegrations'] as Map)
+          : const <String, dynamic>{};
+      final serverUsername = (st['username'] as String?) ??
+          (st['slug'] as String?) ??
+          (name.isNotEmpty
+              ? name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+              : '');
+      int radarViews = _totalProfileViews;
+      try {
+        final insightsRes = await ApiService.getStudentInsights();
+        if (insightsRes['totalViews'] is int) {
+          radarViews = insightsRes['totalViews'] as int;
+        }
+      } catch (_) {}
+
       // Merge into existing user cache so resumeDocs, skills, etc. are preserved
       final existingUser = await StorageService.getUser() ?? {};
       existingUser['fullName'] = name;
@@ -394,7 +423,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _workModes = loadedWorkModes;
           _preferredLocations = loadedLocations;
           _isActivated = activated;
-          _storedProofs = proofs;
+          _storedProofs = resolvedProofs;
+          _apiIntegrations = integrationsMap;
+          _username = serverUsername;
+          _totalProfileViews = radarViews;
         });
       }
     } catch (_) {
@@ -1398,83 +1430,237 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final bio = _aboutText.isNotEmpty
         ? _aboutText
         : 'Motivated $displayRole graduate specialized in practical hands-on executions, client projects, and verified measurable proofs. Ready for immediate full-time or hybrid roles.';
+    final apiVerifiedCount = _storedProofs.where((p) => p.isApiVerified).length;
+    final ghConnected = _apiIntegrations['github'] is Map &&
+        (_apiIntegrations['github'] as Map)['connected'] == true;
+    final gaConnected = _apiIntegrations['google'] is Map &&
+        (_apiIntegrations['google'] as Map)['connected'] == true;
+    final metaConnected = _apiIntegrations['meta'] is Map &&
+        (_apiIntegrations['meta'] as Map)['connected'] == true;
+    final passportHandle = _username.isNotEmpty
+        ? _username
+        : (_candidateFullName.isNotEmpty
+            ? _candidateFullName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+            : 'candidate');
+    final passportUrl = 'https://fresher2work.com/u/$passportHandle';
+    final badgeSnippet = '[![Verified by Fresher2Work](https://img.shields.io/badge/Fresher2Work-API%20Verified-10B981?style=flat-square)]($passportUrl)';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'About Candidate',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: AppColors.textDark,
-            ),
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
-          const SizedBox(height: 6),
-          Text(
-            bio,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12.5,
-              color: AppColors.textMuted,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          if (_phoneNumber.isNotEmpty) ...[
-            Text(
-              'Direct Recruiter Contact',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'About Candidate',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textDark,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(Icons.phone_rounded,
-                    size: 16, color: AppColors.bluePrimary),
-                const SizedBox(width: 8),
+              const SizedBox(height: 6),
+              Text(
+                bio,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  color: AppColors.textMuted,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (_phoneNumber.isNotEmpty) ...[
                 Text(
-                  _phoneNumber,
+                  'Direct Recruiter Contact',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.textDark,
                   ),
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.phone_rounded,
+                        size: 16, color: AppColors.bluePrimary),
+                    const SizedBox(width: 8),
+                    Text(
+                      _phoneNumber,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
               ],
-            ),
-            const SizedBox(height: 16),
-          ],
 
-          Text(
-            'Specialist Focus',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textDark,
-            ),
+              Text(
+                'Specialist Focus',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                displayRole,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.bluePrimary,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            displayRole,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.bluePrimary,
-            ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderSubtle),
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.verified_user_rounded,
+                      size: 18, color: Color(0xFF10B981)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'API Verifications & Portfolio Embed',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$_totalProfileViews views',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.bluePrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildIntegrationPill(
+                    'API Audited Proofs',
+                    '$apiVerifiedCount/${_storedProofs.length}',
+                    apiVerifiedCount > 0,
+                  ),
+                  _buildIntegrationPill(
+                    'GitHub',
+                    ghConnected ? 'Connected' : 'Repo Audit',
+                    ghConnected ||
+                        _storedProofs.any((p) => p.githubVerification != null),
+                  ),
+                  _buildIntegrationPill(
+                    'GA4 / Search Console',
+                    gaConnected ? 'Connected' : 'SEO Audit',
+                    gaConnected ||
+                        _storedProofs.any((p) => p.seoAudit != null),
+                  ),
+                  _buildIntegrationPill(
+                    'Meta Ads',
+                    metaConnected ? 'Connected' : 'Pixel Check',
+                    metaConnected,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Add this live verification badge to your personal portfolio or GitHub README:',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        badgeSnippet,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 10.5,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy Badge Markdown',
+                      icon: const Icon(Icons.copy_rounded,
+                          size: 18, color: AppColors.bluePrimary),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: badgeSnippet));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Portfolio verification badge copied!',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIntegrationPill(String label, String status, bool active) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: active ? const Color(0xFFECFDF5) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: active ? const Color(0xFFA7F3D0) : AppColors.borderSubtle,
+        ),
+      ),
+      child: Text(
+        '$label: $status',
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: active ? const Color(0xFF047857) : AppColors.textMuted,
+        ),
       ),
     );
   }
