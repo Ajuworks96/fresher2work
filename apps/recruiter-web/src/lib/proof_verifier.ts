@@ -694,39 +694,6 @@ export async function auditWebsiteAndSeo(
     cls: null,
   };
 
-  try {
-    const psiParams = new URLSearchParams({ url: finalUrl, strategy: 'mobile' });
-    psiParams.append('category', 'performance');
-    psiParams.append('category', 'seo');
-    psiParams.append('category', 'accessibility');
-    psiParams.append('category', 'best-practices');
-    if (process.env.GOOGLE_PAGESPEED_API_KEY) {
-      psiParams.set('key', process.env.GOOGLE_PAGESPEED_API_KEY);
-    }
-
-    const psiRes = await fetch(
-      `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${psiParams.toString()}`,
-      { signal: AbortSignal.timeout(12000) }
-    );
-    if (psiRes.ok) {
-      const psi = await psiRes.json();
-      const cats = psi.lighthouseResult?.categories;
-      const audits = psi.lighthouseResult?.audits;
-      if (cats) {
-        pagespeedStatus = 'OK';
-        pagespeedScores.performance = cats.performance?.score != null ? Math.round(cats.performance.score * 100) : null;
-        pagespeedScores.seo = cats.seo?.score != null ? Math.round(cats.seo.score * 100) : null;
-        pagespeedScores.accessibility = cats.accessibility?.score != null ? Math.round(cats.accessibility.score * 100) : null;
-        pagespeedScores.bestPractices =
-          cats['best-practices']?.score != null ? Math.round(cats['best-practices'].score * 100) : null;
-        pagespeedScores.lcp = audits?.['largest-contentful-paint']?.displayValue || null;
-        pagespeedScores.cls = audits?.['cumulative-layout-shift']?.displayValue || null;
-      }
-    }
-  } catch {
-    // Non-blocking
-  }
-
   const cleanKeywords = targetKeywords.map((k) => k.trim()).filter((k) => k.length >= 2).slice(0, 5);
   const bodyPlain = stripTags(html).toLowerCase();
   const bodyWords = bodyPlain.split(/\s+/).filter(Boolean);
@@ -742,50 +709,89 @@ export async function auditWebsiteAndSeo(
     warnings.push('Site Ownership Unverified — Connect Search Console OAuth or add verification Meta/DNS tag');
   }
 
-  const keywordChecks: KeywordOnPageAudit[] = await Promise.all(
-    cleanKeywords.map(async (kw) => {
-      const kwLower = kw.toLowerCase();
-      const escaped = kwLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
-      const occurrencesInBody = (bodyPlain.match(regex) || []).length;
-      const kwWordLen = kwLower.split(/\s+/).filter(Boolean).length || 1;
-      const densityPercent =
-        wordCount > 0 ? Number((((occurrencesInBody * kwWordLen) / wordCount) * 100).toFixed(2)) : 0;
-
-      if (densityPercent > 6 && occurrencesInBody >= 6) {
-        warnings.push(`Potential keyword stuffing detected for "${kw}" (${densityPercent}% density)`);
+  const runPageSpeedTask = async () => {
+    try {
+      const psiParams = new URLSearchParams({ url: finalUrl, strategy: 'mobile' });
+      psiParams.append('category', 'performance');
+      psiParams.append('category', 'seo');
+      psiParams.append('category', 'accessibility');
+      psiParams.append('category', 'best-practices');
+      if (process.env.GOOGLE_PAGESPEED_API_KEY) {
+        psiParams.set('key', process.env.GOOGLE_PAGESPEED_API_KEY);
       }
 
-      let serpPosition: number | null = null;
-      let serpMatchedUrl: string | null = null;
-
-      if (process.env.SERPER_API_KEY) {
-        const rank = await querySerperRank(kw, cleanDomain, country).catch(() => null);
-        if (rank) {
-          serpPosition = rank.position;
-          serpMatchedUrl = rank.url;
-        }
-      } else if (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_CX) {
-        const rank = await queryGoogleCseRank(kw, cleanDomain, country).catch(() => null);
-        if (rank) {
-          serpPosition = rank.position;
-          serpMatchedUrl = rank.url;
+      const psiRes = await fetch(
+        `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${psiParams.toString()}`,
+        { signal: AbortSignal.timeout(25000) }
+      );
+      if (psiRes.ok) {
+        const psi = await psiRes.json();
+        const cats = psi.lighthouseResult?.categories;
+        const audits = psi.lighthouseResult?.audits;
+        if (cats) {
+          pagespeedStatus = 'OK';
+          pagespeedScores.performance = cats.performance?.score != null ? Math.round(cats.performance.score * 100) : null;
+          pagespeedScores.seo = cats.seo?.score != null ? Math.round(cats.seo.score * 100) : null;
+          pagespeedScores.accessibility =
+            cats.accessibility?.score != null ? Math.round(cats.accessibility.score * 100) : null;
+          pagespeedScores.bestPractices =
+            cats['best-practices']?.score != null ? Math.round(cats['best-practices'].score * 100) : null;
+          pagespeedScores.lcp = audits?.['largest-contentful-paint']?.displayValue || null;
+          pagespeedScores.cls = audits?.['cumulative-layout-shift']?.displayValue || null;
         }
       }
+    } catch {
+      // Non-blocking
+    }
+  };
 
-      return {
-        keyword: kw,
-        inTitle: title.toLowerCase().includes(kwLower),
-        inH1: h1Preview.toLowerCase().includes(kwLower),
-        inMetaDescription: metaDescription.toLowerCase().includes(kwLower),
-        inUrlSlug: finalUrl.toLowerCase().includes(kwLower.replace(/\s+/g, '-')),
-        occurrencesInBody,
-        densityPercent,
-        serpPosition,
-        serpMatchedUrl,
-      };
-    })
-  );
+  const runKeywordsTask = () =>
+    Promise.all(
+      cleanKeywords.map(async (kw) => {
+        const kwLower = kw.toLowerCase();
+        const escaped = kwLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
+        const occurrencesInBody = (bodyPlain.match(regex) || []).length;
+        const kwWordLen = kwLower.split(/\s+/).filter(Boolean).length || 1;
+        const densityPercent =
+          wordCount > 0 ? Number((((occurrencesInBody * kwWordLen) / wordCount) * 100).toFixed(2)) : 0;
+
+        if (densityPercent > 6 && occurrencesInBody >= 6) {
+          warnings.push(`Potential keyword stuffing detected for "${kw}" (${densityPercent}% density)`);
+        }
+
+        let serpPosition: number | null = null;
+        let serpMatchedUrl: string | null = null;
+
+        if (process.env.SERPER_API_KEY) {
+          const rank = await querySerperRank(kw, cleanDomain, country).catch(() => null);
+          if (rank) {
+            serpPosition = rank.position;
+            serpMatchedUrl = rank.url;
+          }
+        } else if (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_CX) {
+          const rank = await queryGoogleCseRank(kw, cleanDomain, country).catch(() => null);
+          if (rank) {
+            serpPosition = rank.position;
+            serpMatchedUrl = rank.url;
+          }
+        }
+
+        return {
+          keyword: kw,
+          inTitle: title.toLowerCase().includes(kwLower),
+          inH1: h1Preview.toLowerCase().includes(kwLower),
+          inMetaDescription: metaDescription.toLowerCase().includes(kwLower),
+          inUrlSlug: finalUrl.toLowerCase().includes(kwLower.replace(/\s+/g, '-')),
+          occurrencesInBody,
+          densityPercent,
+          serpPosition,
+          serpMatchedUrl,
+        };
+      })
+    );
+
+  const [, keywordChecks] = await Promise.all([runPageSpeedTask(), runKeywordsTask()]);
 
   let seoScore = 0;
   if (res.status < 400) seoScore += 15;
