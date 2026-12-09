@@ -1,1053 +1,354 @@
-'use client';
-
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
-  ShieldCheck,
-  CheckCircle2,
   ArrowRight,
-  Code2,
-  Palette,
-  Video,
-  TrendingUp,
-  Star,
-  ExternalLink,
-  Github,
-  Sparkles,
-  Lock,
-  Building2,
-  Users,
-  Search,
-  Zap,
-  Award,
-  Layers,
-  ChevronRight,
-  Download,
-  Smartphone,
-  Eye,
+  GitBranch,
+  BarChart3,
+  Gauge,
+  ShieldCheck,
+  KeyRound,
+  Send,
   Check,
-  CheckCheck,
-  SlidersHorizontal,
-  Bell,
-  Cpu,
-  Fingerprint,
-  QrCode,
-  Compass,
-  ArrowUpRight,
-  Laptop,
+  Code2,
+  TrendingUp,
 } from 'lucide-react';
+import LandingNavbar from '@/components/landing/LandingNavbar';
+import BeforeAfterShowcase from '@/components/landing/BeforeAfterShowcase';
+import ProofMosaicGraphic from '@/components/landing/ProofMosaicGraphic';
+import {
+  PROOF_CHANNELS,
+  HOW_IT_WORKS_STEPS,
+  SHOWCASE_CARDS,
+} from '@/components/landing/landingData';
 
-export default function LandingPage() {
-  const [activeTab, setActiveTab] = useState<'software' | 'design' | 'marketing' | 'video'>('software');
-  const [emailSub, setEmailSub] = useState('');
-  const [subSuccess, setSubSuccess] = useState(false);
+const CHANNEL_ICONS: Record<string, React.ReactNode> = {
+  github: <GitBranch className="h-4 w-4" />,
+  'ga4-gsc': <BarChart3 className="h-4 w-4" />,
+  'seo-psi': <Gauge className="h-4 w-4" />,
+  'meta-ads': <ShieldCheck className="h-4 w-4" />,
+};
 
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailSub) return;
-    setSubSuccess(true);
-    setTimeout(() => setSubSuccess(false), 4000);
-    setEmailSub('');
-  };
+const STEP_ICONS = [
+  <KeyRound key="key" className="h-4 w-4" />,
+  <ShieldCheck key="shield" className="h-4 w-4" />,
+  <Send key="send" className="h-4 w-4" />,
+];
 
+const HERO_STATS = [
+  { value: '0–100', label: 'Anti-Fake Proof Score' },
+  { value: '4 APIs', label: 'GitHub · GA4 · GSC · SERP' },
+  { value: 'DPDP', label: 'IT Act Compliant India' },
+];
+
+export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#FAFAF8] text-slate-900 font-sans selection:bg-[#4ad1c7]/20 selection:text-[#1f357c]">
-      
-      {/* =========================================================================
-          1. TOP NAVIGATION BAR (Clean, Minimalist SaaS)
-      ========================================================================= */}
-      <nav className="sticky top-0 z-50 bg-[#FAFAF8]/90 backdrop-blur-md border-b border-slate-200/60 px-4 sm:px-8 py-3.5 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          
-          {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <img
-              src="/brand/logo.png"
-              alt="Fresher2Work"
-              className="h-10 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105"
-            />
-          </Link>
+    <div className="min-h-screen bg-white text-[#0c1633]">
+      <LandingNavbar />
 
-          {/* Center Links (Desktop) */}
-          <div className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-600">
-            <a href="#benefits" className="hover:text-[#1f357c] transition-colors">Key Benefits</a>
-            <a href="#tools" className="hover:text-[#1f357c] transition-colors">Talent Tools</a>
-            <a href="#features" className="hover:text-[#1f357c] transition-colors">Proof-of-Work</a>
-            <a href="#pricing" className="hover:text-[#1f357c] transition-colors">Recruiter Plans</a>
-            <a
-              href="/Fresher2Work.apk"
-              download="Fresher2Work.apk"
-              className="hover:text-[#1f357c] font-bold transition-colors flex items-center gap-1.5 text-[#3e7aa7]"
-            >
-              <Download className="w-3.5 h-3.5 text-[#4ad1c7]" /> Download App (APK)
-            </a>
-          </div>
-
-          {/* Action CTAs */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <a
-              href="/Fresher2Work.apk"
-              download="Fresher2Work.apk"
-              className="inline-flex md:hidden items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold text-[#1f357c] bg-[#4ad1c7]/15 hover:bg-[#4ad1c7]/25 border border-[#4ad1c7]/40 shadow-xs transition-all"
-            >
-              <Download className="w-3 h-3 text-[#1f357c]" />
-              <span>Get App</span>
-            </a>
-
-            <Link
-              href="/superadmin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-[#1f357c] bg-white hover:bg-slate-100 border border-slate-200/90 shadow-xs transition-all"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#3e7aa7]" />
-              <span>Super Admin</span>
-            </Link>
-            
-            <Link
-              href="/recruiter"
-              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#1f357c] via-[#243e8f] to-[#3e7aa7] hover:from-[#17285c] hover:to-[#326489] shadow-md shadow-[#1f357c]/25 transition-all active:scale-[0.98]"
-            >
-              <span>Recruiter</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#4ad1c7]" />
-            </Link>
-          </div>
-        </div>
-      </nav>
-
-      {/* =========================================================================
-          2. HERO SECTION (With Hyper-Realistic Phone Mockup & Floating Cards)
-      ========================================================================= */}
-      <section className="relative pt-12 pb-20 sm:pt-20 sm:pb-32 overflow-hidden">
-        {/* Soft Ambient Background Gradient Glows matching brand palette */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[700px] pointer-events-none -z-10 opacity-70">
-          <div className="absolute top-10 left-10 w-96 h-96 bg-[#4ad1c7]/15 rounded-full blur-3xl" />
-          <div className="absolute top-20 right-10 w-[450px] h-[450px] bg-[#3e7aa7]/15 rounded-full blur-3xl" />
-          <div className="absolute top-44 left-1/3 w-80 h-80 bg-[#1f357c]/10 rounded-full blur-3xl" />
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 text-center">
-          
-          {/* Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-[#3e7aa7]/30 shadow-xs mb-6 backdrop-blur-sm">
-            <span className="w-2 h-2 rounded-full bg-[#4ad1c7] animate-pulse" />
-            <span className="text-xs font-bold text-[#1f357c] tracking-wide uppercase">
-              Proof-of-Work Hiring Platform for Growing Teams
+      {/* 1. HERO SECTION */}
+      <section className="mx-auto max-w-5xl px-4 pt-14 pb-16 text-center sm:px-6 sm:pt-20 sm:pb-20">
+        {/* Micro community & proof pill */}
+        <Link
+          href="/discover"
+          className="mb-8 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-all hover:border-[#3e7aa7]/40 hover:text-[#1f357c]"
+        >
+          <span className="flex -space-x-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#1f357c] text-[9px] font-bold text-white">
+              AP
             </span>
-          </div>
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#3e7aa7] text-[9px] font-bold text-white">
+              GH
+            </span>
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#4ad1c7] text-[9px] font-bold text-[#0c1633]">
+              GA
+            </span>
+          </span>
+          <span>Live API-Verified Freshers &amp; Recruiters</span>
+          <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+        </Link>
 
-          {/* Hero Headline */}
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-tight leading-[1.08] max-w-4xl mx-auto">
-            Smarter Fresher Hiring for Growing Businesses
-          </h1>
+        {/* Display Headline with inline miniature UI pills */}
+        <h1 className="mx-auto max-w-3xl text-4xl font-extrabold leading-[1.14] tracking-[-0.035em] text-[#0c1633] sm:text-[54px]">
+          Verified{' '}
+          <span className="mx-1 inline-flex -rotate-2 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 align-middle text-xs font-bold text-[#1f357c] shadow-sm sm:text-sm">
+            <Code2 className="h-3.5 w-3.5 text-[#3e7aa7] sm:h-4 sm:w-4" />
+            <span>Code</span>
+          </span>{' '}
+          Portfolios
+          <br className="hidden sm:block" /> for{' '}
+          <span className="mx-1 inline-flex rotate-2 items-center gap-1 rounded-xl border border-[#3e7aa7]/25 bg-[#EEF5FB] px-2.5 py-1 align-middle text-xs font-bold text-[#1f357c] shadow-sm sm:text-sm">
+            <TrendingUp className="h-3.5 w-3.5 text-[#3e7aa7] sm:h-4 sm:w-4" />
+            <span>SEO</span>
+          </span>{' '}
+          Hiring Ready{' '}
+          <span className="mx-0.5 inline-flex -rotate-3 items-center justify-center rounded-xl border border-[#3bc0b6] bg-[#4ad1c7] p-1.5 align-middle text-[#0c1633] shadow-sm">
+            <Check className="h-3.5 w-3.5 stroke-[3] sm:h-4 sm:w-4" />
+          </span>
+        </h1>
 
-          {/* Subtitle */}
-          <p className="mt-6 text-sm sm:text-base md:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            An all-in-one talent platform built to verify technical proof-of-work, eliminate deceptive paper resumes, and connect high-growth teams with job-ready freshers.
+        <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-slate-500 sm:text-lg">
+          Turn authentic GitHub commits, Google Analytics traffic, live SEO rankings, and PageSpeed audits into one tamper-proof talent passport.
+        </p>
+
+        {/* Primary & Secondary Pill CTAs */}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="/Fresher2Work.apk"
+            download="Fresher2Work.apk"
+            className="inline-flex items-center justify-center rounded-full bg-[#0c1633] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#1f357c] active:scale-[0.98]"
+          >
+            Download App (.apk)
+          </a>
+          <Link
+            href="/recruiter"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-[#0c1633] transition-all hover:border-[#3e7aa7]/50 hover:bg-slate-50 active:scale-[0.98]"
+          >
+            <span>Recruiter Portal</span>
+            <ArrowRight className="h-4 w-4 text-slate-500" />
+          </Link>
+        </div>
+
+        {/* Clean Borderless 3-Column Metrics */}
+        <div className="mx-auto mt-14 grid max-w-2xl grid-cols-3 gap-4 sm:gap-8">
+          {HERO_STATS.map((stat) => (
+            <div key={stat.label} className="text-center">
+              <div className="text-xl font-extrabold tracking-tight text-[#0c1633] sm:text-3xl">
+                {stat.value}
+              </div>
+              <div className="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. INTERACTIVE BEFORE & AFTER SHOWCASE */}
+      <section
+        id="before-after"
+        className="mx-auto max-w-5xl px-4 pt-4 pb-20 sm:px-6 sm:pb-24"
+      >
+        <div className="mb-10 text-center">
+          <h2 className="text-2xl font-bold tracking-tight text-[#0c1633] sm:text-3xl">
+            Before &amp; After
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            See the transformation from static unverified resume claims to an API-verified talent passport.
           </p>
+        </div>
 
-          {/* CTA Buttons */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-            <Link
-              href="/recruiter"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-sm font-bold text-white bg-gradient-to-r from-[#1f357c] via-[#243e8f] to-[#3e7aa7] hover:from-[#17285c] hover:to-[#326489] shadow-lg shadow-[#1f357c]/25 transition-all active:scale-[0.98]"
-            >
-              <span>Explore Verified Talents</span>
-              <ArrowRight className="w-4 h-4 text-[#4ad1c7]" />
-            </Link>
+        <BeforeAfterShowcase />
+      </section>
 
-            <a
-              href="/Fresher2Work.apk"
-              download="Fresher2Work.apk"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#4ad1c7] shadow-xs transition-all active:scale-[0.98]"
-            >
-              <Smartphone className="w-4 h-4 text-[#3e7aa7]" />
-              <span>Download Candidate App (APK)</span>
-            </a>
+      {/* 3. EDITORIAL TWO-COLUMN FEATURE SPLIT */}
+      <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-24">
+        <div className="grid grid-cols-1 items-center gap-12 md:grid-cols-2 lg:gap-16">
+          <ProofMosaicGraphic />
 
-            <Link
-              href="/superadmin"
-              className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-full text-sm font-semibold text-slate-600 hover:text-[#1f357c] transition-colors"
-            >
-              <span>Super Admin Portal ↗</span>
-            </Link>
+          <div className="text-left">
+            <h2 className="text-2xl font-bold leading-[1.18] tracking-tight text-[#0c1633] sm:text-4xl">
+              Stop Resume Guesswork.
+              <br />
+              Prove Real Work.
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-500 sm:text-base">
+              Anyone can paste screenshots into a portfolio PDF. Fresher2Work inspects live source repositories, Search Console ownership, PageSpeed telemetry, and SHA-256 verification hashes so genuine talent stands out instantly.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <Link
+                href="/u/arjun_p"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1f357c] transition-colors hover:text-[#3e7aa7]"
+              >
+                <span>View live sample passport</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/activate"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-[#0c1633]"
+              >
+                <span>₹499 Discovery Pass →</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. TINTED VERIFICATION IDENTITY BAND */}
+      <section
+        id="proof-identity"
+        className="mx-auto max-w-5xl px-4 pb-20 sm:px-6"
+      >
+        <div className="rounded-3xl border border-slate-200/70 bg-[#F8FAFC] px-6 py-12 sm:px-10 sm:py-16">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold tracking-tight text-[#0c1633] sm:text-3xl">
+              Connect Your Proof Identity
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
+              One platform to verify real engineering commits, organic SEO visibility, and ad performance.
+            </p>
           </div>
 
-          {/* HERO VISUAL: Centered Device with Floating Metric Cards */}
-          <div className="mt-14 sm:mt-18 relative max-w-5xl mx-auto">
-            
-            {/* FLOATING CARD 1: Left Verification Widget matching reference image */}
-            <div className="hidden lg:flex absolute -left-4 top-1/4 -translate-y-1/2 z-20 flex-col gap-2.5 p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/5 text-left w-72 transition-transform hover:-translate-y-1 duration-300">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                  ID: FTW-98421
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1f357c]/10 text-[10px] font-bold text-[#1f357c] border border-[#3e7aa7]/30">
-                  <CheckCircle2 className="w-3 h-3 text-[#4ad1c7]" /> Verified
-                </span>
-              </div>
-
-              {/* Progress Node Line */}
-              <div className="flex items-center justify-between py-1 px-1">
-                <div className="flex flex-col items-center">
-                  <span className="h-4 w-4 rounded-full bg-[#4ad1c7] text-[#0c1633] flex items-center justify-center text-[9px] font-bold">✓</span>
-                  <span className="text-[9px] text-slate-500 font-medium mt-1">Code Solved</span>
-                </div>
-                <div className="h-0.5 w-12 bg-[#3e7aa7]" />
-                <div className="flex flex-col items-center">
-                  <span className="h-4 w-4 rounded-full bg-[#4ad1c7] text-[#0c1633] flex items-center justify-center text-[9px] font-bold">✓</span>
-                  <span className="text-[9px] text-slate-500 font-medium mt-1">16 Tests</span>
-                </div>
-                <div className="h-0.5 w-12 bg-[#3e7aa7]" />
-                <div className="flex flex-col items-center">
-                  <span className="h-4 w-4 rounded-full bg-[#1f357c] text-[#4ad1c7] flex items-center justify-center text-[9px] font-bold">★</span>
-                  <span className="text-[9px] text-[#1f357c] font-bold mt-1">Direct Hire</span>
-                </div>
-              </div>
-
-              <div className="pt-1.5 flex items-center gap-2.5 bg-slate-50 rounded-xl p-2 border border-slate-100">
-                <div className="w-8 h-8 rounded-lg bg-[#1f357c] text-white flex items-center justify-center font-bold text-xs">
-                  AS
-                </div>
-                <div className="truncate">
-                  <div className="text-xs font-bold text-slate-900 truncate">Adarsh Suresh</div>
-                  <div className="text-[10px] text-slate-500 truncate">Full Stack Engineer • 98.5% Score</div>
-                </div>
-              </div>
-            </div>
-
-            {/* FLOATING CARD 2: Right Stats Widget matching reference image */}
-            <div className="hidden lg:flex absolute -right-4 top-1/3 -translate-y-1/2 z-20 flex-col gap-3 p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/5 text-left w-64 transition-transform hover:-translate-y-1 duration-300">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1f357c]/10 text-[#1f357c] flex items-center justify-center font-black border border-[#1f357c]/20">
-                  <Sparkles className="w-5 h-5 text-[#3e7aa7]" />
-                </div>
+          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PROOF_CHANNELS.map((channel) => (
+              <div
+                key={channel.id}
+                className={`flex flex-col justify-between rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5 ${channel.cardClass}`}
+              >
                 <div>
-                  <div className="text-xl font-black text-slate-900">3.5k+</div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Vetted Candidates
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 pt-2.5 border-t border-slate-100">
-                <div className="w-11 h-11 rounded-xl bg-[#4ad1c7]/15 text-[#1f357c] flex items-center justify-center font-black border border-[#4ad1c7]/30">
-                  <Zap className="w-5 h-5 text-[#3e7aa7]" />
-                </div>
-                <div>
-                  <div className="text-xl font-black text-slate-900">24/7</div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Verified Contact Reveal
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* CENTER DEVICE MOCKUP: High-End Native Smartphone (iPhone 16 Pro Style) */}
-            <div className="relative mx-auto w-full max-w-[340px] sm:max-w-[370px] rounded-[52px] p-3.5 bg-slate-950 shadow-2xl shadow-slate-900/30 border-4 border-slate-800">
-              {/* Outer Edge Antenna lines & Metallic Titanium Rim Accent */}
-              <div className="absolute -left-[5px] top-24 w-[3px] h-9 bg-slate-700 rounded-l-sm" />
-              <div className="absolute -left-[5px] top-36 w-[3px] h-12 bg-slate-700 rounded-l-sm" />
-              <div className="absolute -left-[5px] top-52 w-[3px] h-12 bg-slate-700 rounded-l-sm" />
-              <div className="absolute -right-[5px] top-32 w-[3px] h-16 bg-slate-700 rounded-r-sm" />
-
-              {/* Dynamic Island Pill with Camera & Sensor */}
-              <div className="absolute top-5 left-1/2 -translate-x-1/2 w-28 h-6 bg-black rounded-full z-30 flex items-center justify-between px-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-800" />
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-[#4ad1c7] animate-pulse" />
-                  <span className="text-[8px] font-mono text-[#4ad1c7] font-bold">LIVE</span>
-                </div>
-              </div>
-
-              {/* Real iOS Status Bar (9:41, 5G, Wi-Fi, 100% Battery) */}
-              <div className="relative w-full bg-white rounded-[44px] overflow-hidden pt-2 text-left border border-slate-100 shadow-inner">
-                <div className="h-6 flex items-center justify-between px-7 pt-1 text-[11px] font-bold text-slate-900 select-none">
-                  <span>9:41</span>
-                  <div className="flex items-center gap-1.5 text-[10px]">
-                    <span className="font-semibold text-slate-600">5G</span>
-                    {/* Wi-Fi wave icon */}
-                    <svg className="w-3.5 h-3.5 text-slate-700" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 4c3.31 0 6.33 1.34 8.52 3.52L12 19.98 3.48 11.52C5.67 9.34 8.69 8 12 8z"/>
-                    </svg>
-                    {/* Battery icon */}
-                    <div className="w-5 h-2.5 rounded-sm border border-slate-700 p-0.5 flex items-center">
-                      <div className="h-full w-full bg-[#4ad1c7] rounded-xs" />
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl ${channel.iconBgClass}`}
+                    >
+                      {CHANNEL_ICONS[channel.id]}
                     </div>
-                  </div>
-                </div>
-
-                {/* Real Candidate App View inside phone */}
-                <div className="p-4 pt-5 pb-6 space-y-3.5">
-                  
-                  {/* App Header */}
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <img
-                        src="/brand/favicon.png"
-                        alt="Fresher2Work"
-                        className="w-6 h-6 rounded-md object-contain"
-                      />
-                      <div>
-                        <div className="text-[11px] font-black text-slate-900">Fresher2Work</div>
-                        <div className="text-[9px] text-slate-400">Talent Passport #98421</div>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#4ad1c7]/15 text-[#1f357c] text-[10px] font-bold border border-[#4ad1c7]/40 flex items-center gap-1">
-                      <Check className="w-2.5 h-2.5 text-[#3e7aa7]" /> Active
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${channel.badgeClass}`}
+                    >
+                      {channel.badge}
                     </span>
                   </div>
 
-                  {/* Candidate Identity Card */}
-                  <div className="p-3 rounded-2xl bg-gradient-to-br from-slate-50 to-[#4ad1c7]/10 border border-[#3e7aa7]/30">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[9px] font-bold text-[#1f357c] uppercase tracking-wider bg-[#4ad1c7]/20 px-2 py-0.5 rounded border border-[#4ad1c7]/40">
-                        Full-Stack Dev
-                      </span>
-                      <span className="text-[9px] font-semibold text-slate-400">Calicut, Kerala</span>
-                    </div>
-                    <div className="text-xs font-black text-slate-900">
-                      Adarsh Suresh
-                    </div>
-                    <div className="text-[10px] text-slate-500 leading-snug mt-0.5">
-                      Next.js 15, PostgreSQL & TypeScript microservices architecture.
-                    </div>
-
-                    {/* Verified Metrics Badges inside App */}
-                    <div className="grid grid-cols-2 gap-1.5 mt-2.5 text-[9px]">
-                      <div className="p-2 rounded-lg bg-white border border-slate-100">
-                        <span className="text-slate-400 block text-[8px] uppercase font-bold">Jest Test Suites</span>
-                        <span className="font-extrabold text-[#1f357c]">16 / 16 Passed</span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-white border border-slate-100">
-                        <span className="text-slate-400 block text-[8px] uppercase font-bold">Plagiarism Scan</span>
-                        <span className="font-extrabold text-slate-800">0% Clean Code</span>
-                      </div>
-                    </div>
-
-                    {/* Audit stamp */}
-                    <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                      <span className="text-[9px] font-bold text-[#1f357c] flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3 text-[#4ad1c7]" /> Superadmin Audited
-                      </span>
-                      <Link
-                        href="/recruiter"
-                        className="px-2.5 py-1 rounded-md bg-[#1f357c] hover:bg-[#16275a] text-white text-[9px] font-bold flex items-center gap-1"
-                      >
-                        Inspect Work <ArrowRight className="w-2.5 h-2.5" />
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Secondary Proof-of-Work Cards */}
-                  <div className="space-y-2">
-                    <div className="p-2.5 rounded-xl border border-slate-100 bg-white flex items-center justify-between shadow-2xs">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
-                          <Palette className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-800">Design System • Figma</div>
-                          <div className="text-[8px] text-slate-400">42 verified UI components</div>
-                        </div>
-                      </div>
-                      <span className="text-[9px] font-bold text-[#1f357c] bg-[#1f357c]/10 px-1.5 py-0.5 rounded border border-[#3e7aa7]/30">
-                        9.4 / 10
-                      </span>
-                    </div>
-
-                    <div className="p-2.5 rounded-xl border border-slate-100 bg-white flex items-center justify-between shadow-2xs">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-xs">
-                          <Video className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold text-slate-800">Loom Code Walkthrough</div>
-                          <div className="text-[8px] text-slate-400">Architecture breakdown</div>
-                        </div>
-                      </div>
-                      <span className="text-[9px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
-                        4K 60fps
-                      </span>
-                    </div>
-                  </div>
-
+                  <h3 className="mt-5 text-sm font-bold text-[#0c1633]">
+                    {channel.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed opacity-85">
+                    {channel.description}
+                  </p>
                 </div>
+
+                {channel.featured && (
+                  <Link
+                    href="/discover"
+                    className="mt-5 inline-flex items-center gap-1 text-xs font-bold text-[#0c1633] hover:underline"
+                  >
+                    <span>Explore verified scores</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
               </div>
-            </div>
-
+            ))}
           </div>
         </div>
       </section>
 
-      {/* =========================================================================
-          3. TRUSTED BY LOGO STRIP (Monochrome High-Tech Partner Badges)
-      ========================================================================= */}
-      <section className="py-10 border-y border-slate-200/60 bg-white/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 text-center">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-6">
-            Trusted by Growing Tech, Product & Design Teams Worldwide
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-14 text-slate-400 font-extrabold text-sm sm:text-base tracking-tight">
-            <span className="hover:text-slate-900 transition-colors">TESLA</span>
-            <span className="hover:text-slate-900 transition-colors">Notion</span>
-            <span className="hover:text-slate-900 transition-colors">Slack</span>
-            <span className="hover:text-slate-900 transition-colors">RazorScale</span>
-            <span className="hover:text-slate-900 transition-colors">Velvetbyte</span>
-            <span className="hover:text-slate-900 transition-colors">Postman</span>
-            <span className="hover:text-slate-900 transition-colors">Vercel</span>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          4. KEY BENEFITS FOR SMARTER HIRING (Top 3 Cards matching reference image)
-      ========================================================================= */}
-      <section id="benefits" className="py-20 sm:py-28 max-w-7xl mx-auto px-4 sm:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#1f357c] bg-[#4ad1c7]/15 px-3 py-1 rounded-full border border-[#4ad1c7]/40">
-            Key Benefits
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mt-3">
-            Key Benefits for Smarter Deliveries & Hiring
+      {/* 5. HOW IT WORKS (3 STEPS) */}
+      <section
+        id="how-it-works"
+        className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-16"
+      >
+        <div className="text-center">
+          <h2 className="text-2xl font-bold tracking-tight text-[#0c1633] sm:text-3xl">
+            How It Works
           </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-600">
-            Manage candidates, inspect real project code, and execute hires with complete confidence from a single, intuitive interface.
+          <p className="mt-2 text-sm text-slate-500">
+            Turn authentic fresher projects into verified recruiter interviews in minutes.
           </p>
         </div>
 
-        {/* 3 Pastel Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Card 1: Faster Delivery Times */}
-          <div className="p-8 rounded-3xl bg-gradient-to-br from-[#1f357c]/5 to-[#3e7aa7]/10 border border-[#3e7aa7]/25 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-2xl bg-[#1f357c] text-[#4ad1c7] flex items-center justify-center font-black mb-6 shadow-md shadow-[#1f357c]/20">
-              <Zap className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-xl font-black text-slate-900">Faster Delivery Times</h3>
-            <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-              Slash screening cycles from 3 weeks to under 48 hours. Recruiters review verified code test suites and live deployments instantly.
-            </p>
-          </div>
-
-          {/* Card 2: Enhanced Delivery Security */}
-          <div className="p-8 rounded-3xl bg-gradient-to-br from-[#4ad1c7]/10 to-[#3e7aa7]/10 border border-[#4ad1c7]/30 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-2xl bg-[#3e7aa7] text-white flex items-center justify-center font-black mb-6 shadow-md shadow-[#3e7aa7]/20">
-              <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-xl font-black text-slate-900">Enhanced Delivery Security</h3>
-            <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-              Zero paper resume bluff. Anti-plagiarism Git scanners and automated unit tests verify that every line of code was built by the student.
-            </p>
-          </div>
-
-          {/* Card 3: Complete Shipment Visibility */}
-          <div className="p-8 rounded-3xl bg-gradient-to-br from-[#1f357c]/5 to-[#4ad1c7]/5 border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-2xl bg-[#1f357c] text-white flex items-center justify-center font-black mb-6 shadow-md shadow-[#1f357c]/20">
-              <Eye className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-xl font-black text-slate-900">Complete Visibility</h3>
-            <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-              Inspect Figma component trees, GitHub commit history, and Loom architecture walkthroughs with one-click direct recruiter reveals.
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* =========================================================================
-          5. SIGNATURE RADIAL SECTION: "TOOLS THAT POWER SMARTER DELIVERIES"
-             (Direct faithful recreation of the radial design in the reference image)
-      ========================================================================= */}
-      <section id="tools" className="py-20 sm:py-28 bg-white border-y border-slate-200/60 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 text-center">
-          
-          <span className="text-xs font-bold uppercase tracking-wider text-[#1f357c] bg-[#4ad1c7]/15 px-3 py-1 rounded-full border border-[#4ad1c7]/40">
-            Core Platform
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mt-3">
-            Tools That Power Smarter Deliveries & Hiring
-          </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
-            Everything your talent team needs to manage, track, and optimize technical fresher hiring without messy agencies or paper resumes.
-          </p>
-
-          {/* RADIAL DIAGRAM CONTAINER */}
-          <div className="mt-16 sm:mt-24 relative max-w-5xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-10">
-            
-            {/* LEFT 3 FEATURE NODES */}
-            <div className="flex flex-col gap-8 text-left w-full lg:w-72">
-              
-              {/* Node 1 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#1f357c]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#1f357c] transition-colors">
-                    Live Code Tracking
-                  </h4>
+        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {HOW_IT_WORKS_STEPS.map((item, idx) => (
+            <div
+              key={item.step}
+              className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-colors hover:border-[#3e7aa7]/40"
+            >
+              <div className="mb-5 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#4ad1c7]/25 text-[#1f357c]">
+                  {STEP_ICONS[idx]}
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Real-time Jest & Vitest runner tracking candidate challenge commits with pass/fail metrics.
-                </p>
-              </div>
-
-              {/* Node 2 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#3e7aa7]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#3e7aa7] transition-colors">
-                    Smart Match Planning
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Algorithmic scoring based on verified technical deliverables rather than deceptive resume keywords.
-                </p>
-              </div>
-
-              {/* Node 3 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#4ad1c7]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#1f357c] transition-colors">
-                    Pipeline Management
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Direct candidate shortlists, recruiter interview notes, and 1-click offer dispatches in one portal.
-                </p>
-              </div>
-
-            </div>
-
-            {/* CENTER PHONE MOCKUP (Connected by radial lines) */}
-            <div className="relative mx-auto w-full max-w-[280px] sm:max-w-[310px] rounded-[48px] p-3 bg-slate-900 shadow-2xl border-4 border-slate-800 shrink-0">
-              {/* Dynamic Island */}
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 w-24 h-5 bg-black rounded-full z-30" />
-
-              <div className="w-full bg-[#FFFFFF] rounded-[40px] overflow-hidden pt-8 pb-5 px-3.5 text-left border border-slate-100 shadow-inner">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-[9px] font-black uppercase text-[#1f357c]">Challenge Radar</span>
-                  <span className="text-[8px] font-bold text-[#1f357c] bg-[#4ad1c7]/20 px-2 py-0.5 rounded-full border border-[#4ad1c7]/40">
-                    Live Feed
-                  </span>
-                </div>
-
-                <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <div className="flex items-center justify-between text-[9px]">
-                    <span className="font-bold text-slate-800">Dev Challenge #42</span>
-                    <span className="text-[#3e7aa7] font-bold">100% Passed</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-[#1f357c] to-[#4ad1c7] rounded-full w-full" />
-                  </div>
-                  <div className="flex justify-between text-[8px] text-slate-500">
-                    <span>16/16 Unit Tests</span>
-                    <span>0% Plagiarism</span>
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-1.5 text-[9px]">
-                  <div className="p-2 rounded-lg bg-[#4ad1c7]/10 border border-[#4ad1c7]/30 flex items-center justify-between">
-                    <span className="font-bold text-slate-800">UI/UX Systems</span>
-                    <span className="text-[#1f357c] font-bold">42 Tokens</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#3e7aa7]/10 border border-[#3e7aa7]/30 flex items-center justify-between">
-                    <span className="font-bold text-slate-800">Backend API</span>
-                    <span className="text-[#1f357c] font-bold">PostgreSQL</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT 3 FEATURE NODES */}
-            <div className="flex flex-col gap-8 text-left w-full lg:w-72">
-              
-              {/* Node 4 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#1f357c]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#1f357c] transition-colors">
-                    Repo & Figma Scanning
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Direct inspection of public Git repositories, branch trees, and interactive design prototypes.
-                </p>
-              </div>
-
-              {/* Node 5 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#3e7aa7]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#3e7aa7] transition-colors">
-                    Instant Notifications
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Instant alerts delivered to recruiter dashboards when top candidates submit verified challenge passes.
-                </p>
-              </div>
-
-              {/* Node 6 */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-white hover:shadow-md transition-all group">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#4ad1c7]" />
-                  <h4 className="text-sm font-black text-slate-900 group-hover:text-[#1f357c] transition-colors">
-                    Performance Analytics
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Monitor placement ratios, average time-to-hire, and market compensation benchmarks.
-                </p>
-              </div>
-
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          6. POWERFUL FEATURES TO SIMPLIFY HIRING (2x2 Bento Grid matching reference)
-      ========================================================================= */}
-      <section id="features" className="py-20 sm:py-28 max-w-7xl mx-auto px-4 sm:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#1f357c] bg-[#4ad1c7]/15 px-3 py-1 rounded-full border border-[#4ad1c7]/40">
-            Features
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mt-3">
-            Powerful Features to Simplify Hiring
-          </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-600">
-            A comprehensive suite of screening, verification, and talent acquisition tools designed for high-performing engineering teams.
-          </p>
-        </div>
-
-        {/* 2x2 Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          
-          {/* Bento Card 1: Smart Route Optimization / Code Execution */}
-          <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Test Automation</span>
-                <span className="text-xs font-bold text-[#1f357c] bg-[#4ad1c7]/15 px-2.5 py-0.5 rounded-full border border-[#4ad1c7]/30">
-                  99.99% Accuracy
+                <span className="font-mono text-xs font-bold text-slate-400">
+                  {item.step}
                 </span>
               </div>
-              <h3 className="text-2xl font-black text-slate-900">Smart Code Execution & Verification</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Automated sandboxed test runners evaluate candidate repositories against rigorous unit and integration test suites.
+
+              <h3 className="text-base font-bold text-[#0c1633]">{item.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500 sm:text-sm">
+                {item.description}
               </p>
-
-              {/* Realistic Code Trace Preview */}
-              <div className="mt-6 p-4 rounded-2xl bg-slate-900 text-slate-200 font-mono text-xs overflow-x-auto border border-slate-800">
-                <div className="flex items-center gap-1.5 text-slate-500 pb-2 border-b border-slate-800 text-[10px]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#4ad1c7]" />
-                  <span className="ml-2">order_service.test.ts • Jest</span>
-                </div>
-                <pre className="pt-3 text-[11px] leading-relaxed text-[#4ad1c7]">
-{`PASS src/__tests__/order_service.test.ts
-  ✓ validates inventory balance (4ms)
-  ✓ executes PostgreSQL transaction (8ms)
-  ✓ triggers audit notification (2ms)
-
-Test Suites: 1 passed, 1 total
-Tests:       16 passed, 16 total`}
-                </pre>
-              </div>
             </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-2xl font-black text-slate-900">99.99%</span>
-                <span className="text-xs text-slate-500 block">Verification accuracy</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-[#1f357c]">15 min</span>
-                <span className="text-xs text-slate-500 block">Review turnaround</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Bento Card 2: Secure & Reliable Deliveries */}
-          <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Candidate Passports</span>
-                <span className="text-xs font-bold text-[#1f357c] bg-[#4ad1c7]/15 px-2.5 py-0.5 rounded-full border border-[#4ad1c7]/30">
-                  24/7 Verified
-                </span>
-              </div>
-              <h3 className="text-2xl font-black text-slate-900">Fraud-Proof Talent Passports</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Every candidate portfolio is backed by cryptographically verifiable test reports and verified Super Admin audit stamps.
-              </p>
-
-              {/* Realistic Candidate Card */}
-              <div className="mt-6 p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-[#4ad1c7]/10 border border-[#3e7aa7]/30">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#1f357c] text-[#4ad1c7] flex items-center justify-center font-bold text-sm shadow-xs">
-                      AM
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">Anjali Menon</div>
-                      <div className="text-[11px] text-slate-500">UI/UX Systems Architect</div>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-[#4ad1c7]/20 text-[#1f357c] text-[10px] font-bold border border-[#4ad1c7]/40">
-                    ✓ Hired by RazorScale
-                  </span>
-                </div>
-                <div className="mt-3 text-[11px] text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100">
-                  Design System with 120+ atomic Figma tokens, accessibility audited to WCAG 2.1 AAA.
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-2xl font-black text-slate-900">99.95%</span>
-                <span className="text-xs text-slate-500 block">Placement success rate</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-[#3e7aa7]">24/7</span>
-                <span className="text-xs text-slate-500 block">Recruiter portal uptime</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Bento Card 3: Secure & Reliable In-App Hires */}
-          <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Direct Hiring</span>
-                <span className="text-xs font-bold text-[#1f357c] bg-[#4ad1c7]/15 px-2.5 py-0.5 rounded-full border border-[#4ad1c7]/30">
-                  100% In-App
-                </span>
-              </div>
-              <h3 className="text-2xl font-black text-slate-900">Instant One-Click Direct Offers</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Skip agency intermediaries. Directly unlock verified candidate contacts and dispatch offer letters in seconds.
-              </p>
-
-              {/* Offer Dispatch Simulator Box */}
-              <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                  <span>Audit ID: FTW-HIRE-2026-98</span>
-                  <span className="text-[#1f357c] font-extrabold">Offer Accepted</span>
-                </div>
-                <div className="flex justify-between text-xs text-slate-500">
-                  <span>Candidate: Arjun K.</span>
-                  <span className="font-bold text-slate-900">₹8.5 LPA Verified</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-2xl font-black text-slate-900">100%</span>
-                <span className="text-xs text-slate-500 block">Direct in-app hiring</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-[#1f357c]">&lt; 5 Sec</span>
-                <span className="text-xs text-slate-500 block">Direct contact reveal</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Bento Card 4: Anti-Plagiarism AI Scanner */}
-          <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Code Integrity</span>
-                <span className="text-xs font-bold text-purple-600 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
-                  Zero Hallucinations
-                </span>
-              </div>
-              <h3 className="text-2xl font-black text-slate-900">Deep Git Forensics & Anti-Cheat</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Commit timestamp inspection, branch diff analysis, and LLM plagiarism detection ensure zero copied boilerplate.
-              </p>
-
-              <div className="mt-6 p-4 rounded-2xl bg-[#1f357c]/5 border border-[#3e7aa7]/30 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#1f357c] text-[#4ad1c7] flex items-center justify-center font-bold">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">0% Plagiarism Detected</div>
-                    <div className="text-[11px] text-slate-500">100% Original Code Commits</div>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-[#1f357c] bg-white px-2.5 py-1 rounded-lg border border-[#3e7aa7]/30">
-                  CLEAN
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-2xl font-black text-[#1f357c]">0.0%</span>
-                <span className="text-xs text-slate-500 block">Copied code threshold</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-slate-900">48 Hrs</span>
-                <span className="text-xs text-slate-500 block">Average time to hire</span>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* =========================================================================
-          7. CHOOSE A PLAN THAT GROWS WITH YOUR BUSINESS (2 Pricing Cards matching reference)
-      ========================================================================= */}
-      <section id="pricing" className="py-20 sm:py-28 bg-[#FAFAF8] border-t border-slate-200/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 text-center">
-          
-          <span className="text-xs font-bold uppercase tracking-wider text-[#1f357c] bg-[#4ad1c7]/15 px-3 py-1 rounded-full border border-[#4ad1c7]/40">
-            Recruiter Pricing
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mt-3">
-            Choose a Plan That Grows With Your Business
-          </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
-            Everything your talent team needs to manage, track, and optimize technical fresher hiring without agency overhead.
-          </p>
-
-          <div className="mt-14 max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
-            
-            {/* Plan 1: Starter Card (Clean White) */}
-            <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Starter</span>
-                <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-4xl sm:text-5xl font-black text-slate-900">$39</span>
-                  <span className="text-sm font-medium text-slate-500">/ month</span>
-                </div>
-                <p className="mt-3 text-xs text-slate-500 leading-relaxed">
-                  Ideal for early-stage startups screening their first engineering and design freshers.
-                </p>
-
-                <div className="mt-8 space-y-3.5 text-xs text-slate-600">
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#3e7aa7] shrink-0" />
-                    <span>Browse 3,500+ verified fresher profiles</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#3e7aa7] shrink-0" />
-                    <span>Inspect public GitHub & Figma portfolios</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#3e7aa7] shrink-0" />
-                    <span>5 Direct contact reveals per month</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#3e7aa7] shrink-0" />
-                    <span>Standard email support</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-10">
-                <Link
-                  href="/recruiter"
-                  className="w-full py-3.5 rounded-full bg-[#1f357c] hover:bg-[#16275a] text-white text-xs font-bold transition-all text-center block shadow-sm"
-                >
-                  Get Started
-                </Link>
-              </div>
-            </div>
-
-            {/* Plan 2: Professional Card (Signature Vibrant Navy/Teal Flagship) */}
-            <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-br from-[#1f357c] via-[#243e8f] to-[#3e7aa7] text-white shadow-xl shadow-[#1f357c]/30 flex flex-col justify-between relative overflow-hidden">
-              <div className="absolute top-4 right-4">
-                <span className="px-3 py-1 rounded-full bg-[#4ad1c7] text-[#1f357c] text-[10px] font-black uppercase tracking-wider shadow-sm">
-                  Popular
-                </span>
-              </div>
-
-              <div>
-                <span className="text-xs font-bold text-[#4ad1c7] uppercase tracking-wider">Professional</span>
-                <div className="mt-4 flex items-baseline gap-2">
-                  <span className="text-4xl sm:text-5xl font-black text-white">$79</span>
-                  <span className="text-sm font-medium text-slate-200">/ month</span>
-                </div>
-                <p className="mt-3 text-xs text-slate-200 leading-relaxed">
-                  For growing high-scale teams needing unlimited reveals and custom coding challenges.
-                </p>
-
-                <div className="mt-8 space-y-3.5 text-xs text-white">
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#4ad1c7] shrink-0" />
-                    <span className="font-semibold">Unlimited candidate contact reveals</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#4ad1c7] shrink-0" />
-                    <span>Run sandboxed live unit test suites</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#4ad1c7] shrink-0" />
-                    <span>Deep anti-plagiarism Git forensics</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#4ad1c7] shrink-0" />
-                    <span>Priority Super Admin verification pipeline</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Check className="w-4 h-4 text-[#4ad1c7] shrink-0" />
-                    <span>Dedicated talent advisor & SLA</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-10">
-                <Link
-                  href="/recruiter"
-                  className="w-full py-3.5 rounded-full bg-[#4ad1c7] hover:bg-[#3ec4ba] text-[#1f357c] text-xs font-black transition-all text-center block shadow-lg shadow-[#4ad1c7]/30 active:scale-[0.98]"
-                >
-                  Enter Recruiter Portal
-                </Link>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          8. TESTIMONIAL QUOTE (Matching reference image)
-      ========================================================================= */}
-      <section className="py-20 max-w-4xl mx-auto px-4 sm:px-8 text-center">
-        <div className="flex items-center justify-center gap-1.5 text-yellow-400 mb-6">
-          {[...Array(5)].map((_, i) => (
-            <Star key={i} className="w-5 h-5 fill-yellow-400 stroke-yellow-400" />
           ))}
         </div>
-        <blockquote className="text-lg sm:text-2xl font-bold text-slate-800 leading-relaxed">
-          &ldquo;Managing fresher hiring is now 10x faster and completely transparent. Real-time test tracking and inspectable Git code changed our engineering hiring pipeline forever.&rdquo;
-        </blockquote>
-        <div className="mt-6 flex flex-col items-center">
-          <div className="w-12 h-12 rounded-full bg-[#1f357c] text-white font-bold flex items-center justify-center text-sm shadow-sm mb-2">
-            DM
-          </div>
-          <div className="text-sm font-black text-slate-900">David Miller</div>
-          <div className="text-xs text-slate-500">VP of Engineering, RazorScale Technologies</div>
-        </div>
       </section>
 
-      {/* =========================================================================
-          9. PRE-FOOTER BANNER: "STAY UPDATED. STAY AHEAD." (Matching reference image)
-      ========================================================================= */}
-      <section className="py-16 max-w-6xl mx-auto px-4 sm:px-8">
-        <div className="p-8 sm:p-14 rounded-3xl bg-gradient-to-r from-[#1f357c]/10 via-[#3e7aa7]/10 to-[#4ad1c7]/15 border border-[#3e7aa7]/30 text-center relative overflow-hidden shadow-lg shadow-[#1f357c]/5">
-          
-          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-            Stay Updated. Stay Ahead.
+      {/* 6. 4-COLUMN SHOWCASE GRID */}
+      <section
+        id="passports"
+        className="mx-auto max-w-5xl px-4 pt-12 pb-24 sm:px-6"
+      >
+        <div className="text-center">
+          <h2 className="text-2xl font-bold tracking-tight text-[#0c1633] sm:text-3xl">
+            Verified Passports &amp; Tracks
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-slate-600 max-w-md mx-auto">
-            Subscribe to receive top weekly vetted fresher challenges, hiring insights, and platform feature drops.
+          <p className="mt-2 text-sm text-slate-500">
+            Explore live audited passports, candidate skill tracks, and recruiter portals.
           </p>
+        </div>
 
-          <form onSubmit={handleSubscribe} className="mt-8 max-w-md mx-auto flex items-center gap-2 bg-white rounded-full p-1.5 border border-slate-200/80 shadow-xs">
-            <input
-              type="email"
-              value={emailSub}
-              onChange={(e) => setEmailSub(e.target.value)}
-              placeholder="Enter your work email"
-              required
-              className="flex-1 px-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-transparent focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#1f357c] to-[#3e7aa7] hover:from-[#17285c] hover:to-[#326489] text-white text-xs font-bold transition-all shrink-0 cursor-pointer shadow-md shadow-[#1f357c]/20"
-            >
-              Subscribe Free
-            </button>
-          </form>
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {SHOWCASE_CARDS.map((card) => {
+            const isApk = card.href.endsWith('.apk');
+            return (
+              <div
+                key={card.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-2.5 shadow-sm transition-all hover:border-[#3e7aa7]/40 hover:shadow-md"
+              >
+                <div>
+                  {/* Square Visual Tile */}
+                  <div
+                    className={`aspect-square w-full rounded-xl p-4 flex flex-col justify-between ${card.surfaceClass}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`inline-flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2.5 text-sm font-extrabold shadow-sm ${card.accentClass}`}
+                      >
+                        {card.glyph}
+                      </span>
+                      <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#0c1633] shadow-sm">
+                        {card.tag}
+                      </span>
+                    </div>
 
-          {subSuccess && (
-            <p className="mt-3 text-xs font-bold text-[#4ad1c7] animate-fadeIn">
-              ✓ Thanks! You are subscribed to Fresher2Work updates.
-            </p>
-          )}
+                    <div className="rounded-lg bg-white/90 px-3 py-2 backdrop-blur-sm shadow-sm">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Verified Stack
+                      </div>
+                      <div className="mt-0.5 truncate text-xs font-bold text-[#0c1633]">
+                        {card.metrics}
+                      </div>
+                    </div>
+                  </div>
 
-          {/* Device Mockup emerging from bottom */}
-          <div className="mt-12 -mb-24 max-w-[280px] mx-auto rounded-t-[40px] p-3 bg-slate-900 border-t-4 border-x-4 border-slate-800 shadow-2xl">
-            <div className="w-full bg-white rounded-t-[32px] pt-4 px-4 pb-8 text-left">
-              <div className="flex items-center justify-between text-[9px] font-bold text-slate-600 border-b border-slate-100 pb-2">
-                <span>Fresher2Work Radar</span>
-                <span className="text-[#4ad1c7]">● Live Updates</span>
+                  {/* Card Details */}
+                  <div className="mt-3 px-1">
+                    <h3 className="text-sm font-bold text-[#0c1633]">
+                      {card.title}
+                    </h3>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </div>
+
+                {isApk ? (
+                  <a
+                    href={card.href}
+                    download="Fresher2Work.apk"
+                    className="mt-3 block w-full rounded-lg bg-[#4ad1c7] py-2 text-center text-xs font-bold text-[#0c1633] transition-colors hover:bg-[#3cc4ba]"
+                  >
+                    {card.ctaLabel}
+                  </a>
+                ) : (
+                  <Link
+                    href={card.href}
+                    className="mt-3 block w-full rounded-lg bg-[#4ad1c7] py-2 text-center text-xs font-bold text-[#0c1633] transition-colors hover:bg-[#3cc4ba]"
+                  >
+                    {card.ctaLabel}
+                  </Link>
+                )}
               </div>
-              <div className="mt-2 text-[10px] font-bold text-slate-900">
-                Top Full-Stack & UI/UX Freshers Live
-              </div>
-            </div>
-          </div>
-
+            );
+          })}
         </div>
       </section>
-
-      {/* Modern Global Footer */}
-      <footer className="border-t border-slate-800 bg-slate-950 text-slate-400 pt-16 pb-12 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="space-y-3">
-            <img src="/brand/logo.png" alt="Fresher2Work" className="h-8 w-auto brightness-200" />
-            <p className="text-xs text-slate-400 leading-relaxed">
-              India&apos;s verified skill & proof-of-work hiring ecosystem for genuine freshers. Powered by Velvetbyte PVT Ltd.
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Calicut & Kochi, Kerala, India
-            </p>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">For Candidates</h4>
-            <ul className="space-y-2 text-xs">
-              <li><a href="/Fresher2Work.apk" download="Fresher2Work.apk" className="hover:text-white transition">Download Android APK</a></li>
-              <li><Link href="/activate" className="hover:text-white transition">Activate Discovery Pass (₹499)</Link></li>
-              <li><Link href="/u/arjun_p" className="hover:text-white transition">Sample Talent Passport</Link></li>
-              <li><Link href="/login" className="hover:text-white transition">Candidate Login</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">For Recruiters</h4>
-            <ul className="space-y-2 text-xs">
-              <li><Link href="/recruiter" className="hover:text-white transition">Recruiter Platform</Link></li>
-              <li><Link href="/discover" className="hover:text-white transition">Discover Verified Talent</Link></li>
-              <li><Link href="/register" className="hover:text-white transition">Company Onboarding</Link></li>
-              <li><Link href="/admin" className="hover:text-white transition">Admin Portal</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Legal & Compliance</h4>
-            <ul className="space-y-2 text-xs">
-              <li><Link href="/privacy" className="hover:text-white transition">Privacy Policy (DPDP Act)</Link></li>
-              <li><Link href="/terms" className="hover:text-white transition">Terms of Service</Link></li>
-              <li><Link href="/refund-policy" className="hover:text-white transition">Refund & Cancellation</Link></li>
-              <li><Link href="/delete-account" className="text-rose-400 hover:text-rose-300 font-semibold transition">Request Account Deletion</Link></li>
-              <li><Link href="/contact" className="hover:text-white transition">Grievance & Support</Link></li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="max-w-6xl mx-auto mt-12 pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} Fresher2Work (Velvetbyte PVT Ltd). All rights reserved.</p>
-          <div className="flex gap-4">
-            <Link href="/privacy" className="hover:underline">Privacy</Link>
-            <span>•</span>
-            <Link href="/terms" className="hover:underline">Terms</Link>
-            <span>•</span>
-            <Link href="/delete-account" className="hover:underline">Data Erasure</Link>
-          </div>
-        </div>
-      </footer>
-
     </div>
   );
 }

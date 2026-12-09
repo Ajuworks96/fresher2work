@@ -54,7 +54,7 @@ export default function RootLayout({
         <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
       </head>
-      <body className="flex min-h-screen flex-col bg-[#FAFAF8] text-slate-900 antialiased selection:bg-[#4ad1c7]/20 selection:text-[#1f357c]">
+      <body className="flex min-h-screen flex-col bg-white text-[#0c1633] antialiased selection:bg-[#4ad1c7]/25 selection:text-[#1f357c]">
         <main className="flex-1">{children}</main>
         <Footer />
       </body>
