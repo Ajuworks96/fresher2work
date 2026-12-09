@@ -1,187 +1,196 @@
-export interface ProofChannelCard {
-  id: string;
-  badge: string;
-  title: string;
-  description: string;
-  featured?: boolean;
-  cardClass: string;
-  iconBgClass: string;
-  badgeClass: string;
+export type ProofTrackId = 'engineering' | 'seo-growth' | 'performance-ads';
+
+export interface WorkbenchTrack {
+  id: ProofTrackId;
+  tabLabel: string;
+  roleTitle: string;
+  passportHandle: string;
+  trustScore: number;
+  statusTag: string;
+  resumeClaim: string;
+  auditRisk: string;
+  verifiedChecks: {
+    source: string;
+    result: string;
+    detail: string;
+  }[];
+  proofHash: string;
 }
 
-export interface ShowcaseTrackCard {
-  id: string;
-  title: string;
-  subtitle: string;
-  tag: string;
-  href: string;
-  ctaLabel: string;
-  surfaceClass: string;
-  accentClass: string;
-  glyph: string;
-  metrics: string;
-}
-
-export const PROOF_CHANNELS: ProofChannelCard[] = [
+export const WORKBENCH_TRACKS: WorkbenchTrack[] = [
   {
-    id: 'github',
-    badge: 'Live OAuth',
-    title: 'GitHub Forensics',
-    description:
-      'Audits commit history, original code ratio, fork flags, and language depth directly via OAuth.',
-    featured: true,
-    cardClass: 'bg-[#4ad1c7] text-[#0c1633] border border-[#3bc0b6]',
-    iconBgClass: 'bg-[#0c1633] text-[#4ad1c7]',
-    badgeClass: 'bg-[#0c1633]/10 text-[#0c1633]',
-  },
-  {
-    id: 'ga4-gsc',
-    badge: 'Live OAuth',
-    title: 'GA4 & Search Console',
-    description:
-      'Verifies verified website ownership, organic impressions, and active user traffic sessions.',
-    cardClass: 'bg-[#EEF5FB] text-[#0c1633] border border-[#3e7aa7]/20',
-    iconBgClass: 'bg-white text-[#3e7aa7] shadow-sm',
-    badgeClass: 'bg-white/80 text-[#3e7aa7]',
-  },
-  {
-    id: 'seo-psi',
-    badge: 'Live API',
-    title: 'PageSpeed & SERP',
-    description:
-      'Fetches Google Lighthouse performance, Core Web Vitals, and live keyword rank positions.',
-    cardClass: 'bg-[#EFF2F9] text-[#0c1633] border border-[#1f357c]/15',
-    iconBgClass: 'bg-white text-[#1f357c] shadow-sm',
-    badgeClass: 'bg-white/80 text-[#1f357c]',
-  },
-  {
-    id: 'meta-ads',
-    badge: 'Pixel + Review',
-    title: 'Meta Campaign Audit',
-    description:
-      'Detects live Meta Pixel instrumentation on landing pages with read-only ad proof verification.',
-    cardClass: 'bg-[#EDF9F8] text-[#0c1633] border border-[#4ad1c7]/40',
-    iconBgClass: 'bg-white text-[#0c1633] shadow-sm',
-    badgeClass: 'bg-white/80 text-[#1f357c]',
-  },
-];
-
-export const HOW_IT_WORKS_STEPS = [
-  {
-    step: '01',
-    title: 'Connect Official Sources',
-    description:
-      'Authenticate GitHub, Google Analytics, or Search Console and submit live project URLs in the mobile app.',
-  },
-  {
-    step: '02',
-    title: 'Pass Automated Audits',
-    description:
-      'Our engine checks original commits, PageSpeed scores, live Google SERP rank, and SHA-256 ownership hashes.',
-  },
-  {
-    step: '03',
-    title: 'Get Hired With Proof',
-    description:
-      'Share your tamper-proof Talent Passport link or appear directly in verified recruiter talent discovery.',
-  },
-];
-
-export const SHOWCASE_CARDS: ShowcaseTrackCard[] = [
-  {
-    id: 'arjun-passport',
-    title: 'Arjun P',
-    subtitle: 'u/arjun_p · Full-Stack & SEO',
-    tag: 'Live Passport',
-    href: '/u/arjun_p',
-    ctaLabel: 'View Passport →',
-    surfaceClass: 'bg-gradient-to-br from-[#4ad1c7]/30 via-[#EBF9F8] to-white',
-    accentClass: 'bg-[#0c1633] text-[#4ad1c7]',
-    glyph: 'AP',
-    metrics: 'GitHub · GA4 · PSI 98',
-  },
-  {
-    id: 'fullstack-track',
-    title: 'Full-Stack Dev',
-    subtitle: 'Commit & Deployment Audits',
-    tag: 'GitHub + URL',
-    href: '/discover',
-    ctaLabel: 'Browse Talent →',
-    surfaceClass: 'bg-[#0c1633]',
-    accentClass: 'bg-[#4ad1c7] text-[#0c1633]',
-    glyph: '</>',
-    metrics: 'Next.js · Node · Flutter',
+    id: 'engineering',
+    tabLabel: 'Full-Stack & Mobile',
+    roleTitle: 'Software Developer Passport',
+    passportHandle: 'fresher2work.com/u/arjun_p',
+    trustScore: 93,
+    statusTag: 'GitHub OAuth + Live URL Verified',
+    resumeClaim:
+      'Built production Next.js & Flutter marketplace with authentication and REST APIs.',
+    auditRisk:
+      'Generic resumes hide forked starter templates and AI-copied repos.',
+    verifiedChecks: [
+      {
+        source: 'GitHub Forensics',
+        result: 'Original Author',
+        detail: '42 verified commits · 0 fork flags · TypeScript & Dart',
+      },
+      {
+        source: 'Deployment Check',
+        result: 'HTTP 200 · TLS',
+        detail: 'Live hosted app responded & passed ownership probe',
+      },
+      {
+        source: 'PageSpeed Audit',
+        result: '98 / 100',
+        detail: 'First-party Lighthouse check · LCP 1.5s',
+      },
+    ],
+    proofHash: 'sha256:9f4a...c18e',
   },
   {
     id: 'seo-growth',
-    title: 'SEO & Growth',
-    subtitle: 'GSC + Live SERP Positions',
-    tag: 'Google APIs',
-    href: '/discover',
-    ctaLabel: 'Inspect Scores →',
-    surfaceClass: 'bg-[#EEF5FB]',
-    accentClass: 'bg-[#3e7aa7] text-white',
-    glyph: '#1',
-    metrics: 'GSC · LCP · SERP Rank',
+    tabLabel: 'SEO & Search Growth',
+    roleTitle: 'Organic Growth Specialist Passport',
+    passportHandle: 'fresher2work.com/discover',
+    trustScore: 96,
+    statusTag: 'GSC + GA4 + SERP Live Checked',
+    resumeClaim:
+      'Ranked client pages on Google Page 1 and grew organic traffic.',
+    auditRisk:
+      'Static analytics screenshots can be edited in seconds without proof.',
+    verifiedChecks: [
+      {
+        source: 'Google Search Console',
+        result: 'Owner Verified',
+        detail: 'OAuth read-only property permission confirmed live',
+      },
+      {
+        source: 'Live SERP Ranker',
+        result: 'Position #1',
+        detail: 'Real-time search check verified domain in top results',
+      },
+      {
+        source: 'GA4 Telemetry',
+        result: 'Active Sessions',
+        detail: 'Organic user engagement synced from source property',
+      },
+    ],
+    proofHash: 'sha256:3b71...a409',
   },
   {
     id: 'performance-ads',
-    title: 'Performance Ads',
-    subtitle: 'Pixel & Funnel Attribution',
-    tag: 'Campaign Audit',
-    href: '/discover',
-    ctaLabel: 'Explore Track →',
-    surfaceClass: 'bg-gradient-to-br from-[#1f357c] to-[#0c1633]',
-    accentClass: 'bg-[#4ad1c7] text-[#0c1633]',
-    glyph: 'ROI',
-    metrics: 'Meta Pixel · UTM · ROAS',
+    tabLabel: 'Performance Ads',
+    roleTitle: 'Digital Campaign Strategist Passport',
+    passportHandle: 'fresher2work.com/discover',
+    trustScore: 89,
+    statusTag: 'Pixel + Funnel Telemetry Checked',
+    resumeClaim:
+      'Managed conversion campaigns and set up landing page pixel tracking.',
+    auditRisk:
+      'Slide-deck ROAS claims rarely verify whether real pixels fired.',
+    verifiedChecks: [
+      {
+        source: 'Landing Page Audit',
+        result: 'Meta Pixel Live',
+        detail: 'Live DOM & script scan confirmed active tracking events',
+      },
+      {
+        source: 'Meta Ads OAuth',
+        result: 'ads_read Scope',
+        detail: 'Read-only ad account verification pipeline integrated',
+      },
+      {
+        source: 'Conversion Speed',
+        result: 'Mobile Ready',
+        detail: 'Mobile PageSpeed & Core Web Vitals checked live',
+      },
+    ],
+    proofHash: 'sha256:7d12...e852',
+  },
+];
+
+export const PIPELINE_STAGES = [
+  {
+    number: '01',
+    title: 'Connect Official Accounts',
+    description:
+      'Candidates sign in via mobile OTP and connect read-only GitHub, Google Search Console, or GA4 inside the Android app.',
   },
   {
-    id: 'mobile-engineering',
-    title: 'Mobile Android',
-    subtitle: 'Direct APK Candidate Suite',
-    tag: 'Fresher2Work APK',
-    href: '/Fresher2Work.apk',
-    ctaLabel: 'Download APK →',
-    surfaceClass: 'bg-[#ECF9F7]',
-    accentClass: 'bg-[#1f357c] text-white',
-    glyph: 'APK',
-    metrics: 'OTP · OAuth · Instant Audit',
+    number: '02',
+    title: 'Automated Anti-Fake Forensics',
+    description:
+      'Fresher2Work inspects commit authorship, checks forked repos, runs live PageSpeed + SERP rank tests, and scans ad pixels.',
   },
   {
-    id: 'recruiter-desk',
-    title: 'Recruiter Desk',
-    subtitle: 'Shortlist & Score Filters',
-    tag: 'For Teams',
-    href: '/recruiter',
-    ctaLabel: 'Open Portal →',
-    surfaceClass: 'bg-slate-900',
-    accentClass: 'bg-white text-[#0c1633]',
-    glyph: 'HR',
-    metrics: 'Verified Freshers Ready',
+    number: '03',
+    title: 'Seal Passport & Meet Recruiters',
+    description:
+      'Verified work locks with a cryptographic audit hash and surfaces directly inside recruiter shortlists on fresher2work.com.',
+  },
+];
+
+export const TELEMETRY_PILLARS = [
+  {
+    id: 'code',
+    eyebrow: 'GitHub OAuth',
+    title: 'Code Originality & Authorship',
+    description:
+      'Verifies real commit frequency, non-fork status, primary languages, and contributor attribution directly from source repositories.',
   },
   {
-    id: 'discovery-pass',
-    title: 'Discovery Pass',
-    subtitle: '₹499 Priority Verification',
-    tag: 'Razorpay Live',
+    id: 'seo',
+    eyebrow: 'Google PSI + SERP',
+    title: 'Live Speed & Keyword Rankings',
+    description:
+      'Queries Google PageSpeed Insights and live SERP rankings automatically so SEO & web skills rely on live URLs, never static claims.',
+  },
+  {
+    id: 'analytics',
+    eyebrow: 'GA4 + Search Console',
+    title: 'Verified Property Ownership',
+    description:
+      'Read-only Google OAuth verifies actual access to live analytics and Search Console properties before attaching growth metrics.',
+  },
+  {
+    id: 'privacy',
+    eyebrow: 'IT Act & DPDP 2023',
+    title: 'Encrypted & Candidate-Controlled',
+    description:
+      'Zero raw token exposure to browsers, strict rate limits, grievance support, and direct self-service erasure at /delete-account.',
+  },
+];
+
+export const DIRECT_PORTALS = [
+  {
+    id: 'passport',
+    eyebrow: 'Public Talent Passport',
+    title: 'Inspect a Live Audited Profile',
+    description:
+      'Open Arjun P’s sample passport to see how commits, live SEO metrics, and verification timestamps appear to HR teams.',
+    href: '/u/arjun_p',
+    cta: 'View /u/arjun_p',
+    highlight: false,
+  },
+  {
+    id: 'pass',
+    eyebrow: 'Candidate Upgrade · Optional',
+    title: '₹499 Discovery Pass',
+    description:
+      'Activate priority candidate verification & recruiter discovery badge securely via live Razorpay checkout.',
     href: '/activate',
-    ctaLabel: 'Activate Pass →',
-    surfaceClass: 'bg-gradient-to-br from-[#3e7aa7]/20 to-[#4ad1c7]/25',
-    accentClass: 'bg-[#1f357c] text-white',
-    glyph: '₹499',
-    metrics: 'Priority Recruiter Visibility',
+    cta: 'Explore Discovery Pass',
+    highlight: true,
   },
   {
-    id: 'company-hiring',
-    title: 'Hire Freshers',
-    subtitle: 'Zero-Resume Screening',
-    tag: 'Startups & SMEs',
-    href: '/register',
-    ctaLabel: 'Create Account →',
-    surfaceClass: 'bg-[#1f357c]',
-    accentClass: 'bg-[#4ad1c7] text-[#0c1633]',
-    glyph: '24h',
-    metrics: 'Direct Candidate Contact',
+    id: 'discover',
+    eyebrow: 'For Hiring Teams',
+    title: 'Browse Verified Talent Pool',
+    description:
+      'Filter pre-audited freshers across software development, SEO growth, and marketing with live proof scores.',
+    href: '/discover',
+    cta: 'Open Talent Discovery',
+    highlight: false,
   },
 ];
