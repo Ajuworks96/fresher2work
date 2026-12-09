@@ -1,14 +1,20 @@
-export type AudienceRoleId = 'developer' | 'seo-marketer' | 'ads-specialist' | 'recruiter';
+export type AudienceRoleId =
+  | 'developer'
+  | 'seo-marketer'
+  | 'ads-specialist'
+  | 'recruiter';
 
 export interface AudienceRoleItem {
   id: AudienceRoleId;
-  tabTitle: string;
-  tabSubtitle: string;
+  tabLabel: string;
   headline: string;
   summary: string;
-  howWeCheck: string[];
-  recruiterViewTitle: string;
-  recruiterMetrics: { label: string; value: string }[];
+  whatYouSubmit: string;
+  auditTable: {
+    source: string;
+    check: string;
+    outcome: string;
+  }[];
   ctaLabel: string;
   ctaHref: string;
 }
@@ -16,108 +22,129 @@ export interface AudienceRoleItem {
 export const AUDIENCE_ROLES: AudienceRoleItem[] = [
   {
     id: 'developer',
-    tabTitle: 'Software & Web Dev',
-    tabSubtitle: 'Coding · Apps · Websites',
-    headline: 'Prove you actually built your project, not just forked it.',
+    tabLabel: 'Software & Web Dev',
+    headline: 'Separate real builders from forked college templates.',
     summary:
-      'Many college resumes list the exact same cloned shopping site. Fresher2Work checks your GitHub history directly and pairs it with your live deployed link so startups see your real coding work.',
-    howWeCheck: [
-      'Reads your commit timeline & original code ownership via GitHub',
-      'Checks whether your hosted website or app is actually online & fast',
-      'Shows your top real languages (React, Next.js, Flutter, Node, Python)',
+      'Instead of listing project titles on a Word doc, connect your GitHub account once and submit your live hosted website or app URL inside the Fresher2Work Android app.',
+    whatYouSubmit: 'GitHub repository + deployed web or mobile project link',
+    auditTable: [
+      {
+        source: 'GitHub OAuth',
+        check: 'Commit history, authorship & fork status',
+        outcome: '42 original commits confirmed',
+      },
+      {
+        source: 'Live Deployment',
+        check: 'Uptime, HTTPS status & response headers',
+        outcome: 'Site reachable & owned',
+      },
+      {
+        source: 'PageSpeed Insights',
+        check: 'Google Lighthouse performance & best practices',
+        outcome: '98 / 100 performance score',
+      },
     ],
-    recruiterViewTitle: 'Verified Developer Snapshot',
-    recruiterMetrics: [
-      { label: 'Code Originality', value: '42 Own Commits' },
-      { label: 'Live Site Health', value: '98 / 100 Speed' },
-      { label: 'Template Clone Check', value: 'Passed (Original)' },
-    ],
-    ctaLabel: 'See Sample Dev Passport',
+    ctaLabel: 'Inspect a live developer passport →',
     ctaHref: '/u/arjun_p',
   },
   {
     id: 'seo-marketer',
-    tabTitle: 'SEO & Digital Marketing',
-    tabSubtitle: 'Rankings · Traffic · Blogs',
-    headline: 'Show real Google search positions instead of editable PDFs.',
+    tabLabel: 'SEO & Digital Marketing',
+    headline: 'Prove organic traffic and Google rankings without static screenshots.',
     summary:
-      'Companies hesitate to hire digital marketing freshers because screenshots are easy to fake. Connect your blog, client page, or Search Console once to display live SEO proof.',
-    howWeCheck: [
-      'Confirms Google Search Console & Analytics ownership safely (read-only)',
-      'Runs live Google PageSpeed & mobile usability audit on your site URL',
-      'Verifies actual Google Search keyword rank positions automatically',
+      'Screenshots of analytics dashboards are easy to fake. Connect Google Search Console or Google Analytics in read-only mode to back your SEO and content work with real numbers.',
+    whatYouSubmit: 'Live blog/website URL + target keyword + Search Console read-only link',
+    auditTable: [
+      {
+        source: 'Search Console',
+        check: 'Verified property access via Google OAuth',
+        outcome: 'Owner access confirmed',
+      },
+      {
+        source: 'Live Google SERP',
+        check: 'Real search engine ranking lookup for keyword',
+        outcome: 'Page 1 · Position #1',
+      },
+      {
+        source: 'Google PageSpeed',
+        check: 'Core Web Vitals, SEO tags & mobile readiness',
+        outcome: 'LCP 1.5s · SEO 100/100',
+      },
     ],
-    recruiterViewTitle: 'Verified SEO Proof Card',
-    recruiterMetrics: [
-      { label: 'Google PageSpeed', value: '98 / 100 Score' },
-      { label: 'Keyword Position', value: 'Page 1 · #1' },
-      { label: 'Property Ownership', value: 'GSC Verified ✓' },
-    ],
-    ctaLabel: 'Browse Verified Talent',
+    ctaLabel: 'Browse verified SEO profiles →',
     ctaHref: '/discover',
   },
   {
     id: 'ads-specialist',
-    tabTitle: 'Performance Ads',
-    tabSubtitle: 'Meta Pixel · Landing Pages',
-    headline: 'Demonstrate live campaign setup & conversion tracking skill.',
+    tabLabel: 'Performance Marketing',
+    headline: 'Show live landing page conversion setup and pixel instrumentation.',
     summary:
-      'Built landing pages or managed Meta ad setups while learning? Let recruiters see active pixel instrumentation and conversion speed verified straight from your live pages.',
-    howWeCheck: [
-      'Scans live landing pages to verify active Meta Pixel & event tracking',
-      'Audits landing page load speed (`LCP`) so ad spend isn’t wasted',
-      'Supports read-only Meta Ads verification workflow for campaign attribution',
+      'Built landing pages or run paid campaigns during internships? Let recruiters verify that real tracking pixels, conversion readiness, and fast mobile pages actually exist on your live URLs.',
+    whatYouSubmit: 'Campaign landing page URL + ad analytics link',
+    auditTable: [
+      {
+        source: 'Landing Page DOM',
+        check: 'Active Meta Pixel & event script detection',
+        outcome: 'Tracking pixel active',
+      },
+      {
+        source: 'Mobile Speed Audit',
+        check: 'Google PSI mobile load latency for paid traffic',
+        outcome: 'Mobile ready · 1.5s LCP',
+      },
+      {
+        source: 'Meta Ads Scope',
+        check: 'Read-only ads_read verification pipeline',
+        outcome: 'Structured proof ready',
+      },
     ],
-    recruiterViewTitle: 'Verified Marketing Snapshot',
-    recruiterMetrics: [
-      { label: 'Meta Pixel Status', value: 'Detected Live' },
-      { label: 'Mobile Speed', value: 'Fast · 1.5s LCP' },
-      { label: 'Audit Verification', value: 'Live URL Checked' },
-    ],
-    ctaLabel: 'Download Android App',
+    ctaLabel: 'Download Android app to submit work →',
     ctaHref: '/Fresher2Work.apk',
   },
   {
     id: 'recruiter',
-    tabTitle: 'Startups & HR Teams',
-    tabSubtitle: 'Fast Shortlisting · Zero Guesswork',
-    headline: 'Stop wasting days interviewing freshers who padded their CV.',
+    tabLabel: 'Companies & HR Teams',
+    headline: 'Filter out exaggerated CVs before your team books a single call.',
     summary:
-      'Open our Recruiter Portal, pick the skills you need, and check each fresher’s live code commits, Google site speed, and verified portfolio links before sending a single interview invite.',
-    howWeCheck: [
-      'Filter pre-verified freshers across Engineering, Design & Marketing',
-      'Inspect live project scorecards & links without downloading messy PDFs',
-      'Post fresher openings and shortlist verified candidates in minutes',
+      'Review candidate passports sorted by verified domain scores. Check live websites, Git commit authenticity, and Search Console verification directly from the Recruiter Portal.',
+    whatYouSubmit: 'Free company account + fresher role criteria',
+    auditTable: [
+      {
+        source: 'Candidate Discovery',
+        check: 'Browse freshers across Tech, SEO & Ads',
+        outcome: 'Sorted by proof score',
+      },
+      {
+        source: 'Live Audit Trail',
+        check: 'Inspect source links & Google PSI telemetry',
+        outcome: 'Zero resume guesswork',
+      },
+      {
+        source: 'Shortlists & Hiring',
+        check: 'Save shortlisted candidates & contact directly',
+        outcome: 'Faster hiring decisions',
+      },
     ],
-    recruiterViewTitle: 'Recruiter Hiring Advantage',
-    recruiterMetrics: [
-      { label: 'Resume Fake Rate', value: 'Filtered Automatically' },
-      { label: 'Profile Inspection', value: 'Under 15 Seconds' },
-      { label: 'Team Shortlists', value: 'Included Free' },
-    ],
-    ctaLabel: 'Open Recruiter Portal',
+    ctaLabel: 'Open Recruiter Portal →',
     ctaHref: '/recruiter',
   },
 ];
 
-export const PROCESS_STEPS = [
+export const VERIFICATION_STEPS = [
   {
-    step: '01',
-    title: 'Download App & Sign In Quickly',
-    description:
-      'Install Fresher2Work on Android and verify your phone number via OTP in seconds.',
+    num: '01',
+    title: 'Sign in on Android with OTP',
+    body: 'Install the Fresher2Work APK on Android and verify your mobile number in seconds. Your profile is private until you choose to publish projects.',
   },
   {
-    step: '02',
-    title: 'Add Real Work & Run Live Checks',
-    description:
-      'Submit your website URL, connect GitHub or Google Analytics read-only, and let our engine score authenticity automatically.',
+    num: '02',
+    title: 'Connect source accounts read-only',
+    body: 'Submit live project links or authorize read-only GitHub, Google Analytics, and Search Console checks. We never access passwords or modify your code.',
   },
   {
-    step: '03',
-    title: 'Share Your Link Anywhere',
-    description:
-      'Get a clean fresher2work.com/u/yourname link for WhatsApp, LinkedIn & job portals — plus get discovered directly by HR teams.',
+    num: '03',
+    title: 'Share one verified link with employers',
+    body: 'Publish a clean fresher2work.com/u/yourname passport to add on LinkedIn, WhatsApp, or job applications—and appear directly in recruiter searches.',
   },
 ];
 
@@ -125,26 +152,26 @@ export const FAQ_ITEMS = [
   {
     question: 'Is Fresher2Work free for students and freshers?',
     answer:
-      'Yes! Downloading the Android app, creating your profile, running project verifications, and sharing your public Talent Passport link is completely free. If you want priority placement at the top of recruiter discovery and a Verified Discovery badge, there is an optional one-time ₹499 Discovery Pass.',
+      'Yes. Downloading the Android app, connecting accounts, verifying projects, and sharing your public passport URL (/u/yourname) costs ₹0. There is an optional ₹499 one-time Discovery Pass if you want priority placement inside recruiter searches.',
   },
   {
-    question: 'Is this only for coding students, or for Digital Marketers too?',
+    question: 'Does this work for Digital Marketing and SEO roles, not just coding?',
     answer:
-      'It is built equally for Software Developers AND Digital Marketers (SEO, Google Analytics, Search Console, Performance Marketing & Landing Pages). Instead of needing fake certificates, marketers can prove real website traffic, live keyword ranking, PageSpeed health, and Pixel instrumentation.',
+      'Yes. Digital marketers, SEO specialists, and performance marketers can verify live website PageSpeed scores, live Google SERP keyword positions, active Meta Pixel tracking, and read-only Google Search Console / GA4 ownership.',
   },
   {
-    question: 'How does Fresher2Work verify that a project is genuine?',
+    question: 'How does the system verify that submitted work is genuine?',
     answer:
-      'When you submit work, our system queries official APIs in read-only mode — inspecting GitHub commit authorship & fork status, testing live website URLs via Google PageSpeed Insights, checking live Google SERP keyword rankings, and verifying Search Console / GA4 ownership.',
+      'Instead of trusting uploaded screenshots, Fresher2Work queries official source APIs directly—inspecting GitHub commit originality and fork status, checking live URLs with Google PageSpeed Insights and SERP ranking, and confirming OAuth property access.',
   },
   {
-    question: 'Is my GitHub or Google account password safe?',
+    question: 'How is user data and account security handled?',
     answer:
-      'Yes. You authenticate through official Google and GitHub OAuth consent screens with strictly read-only permissions. We never see your password, never modify your code or accounts, and comply with India’s IT Act & DPDP Act 2023 including full self-service deletion at /delete-account.',
+      'All third-party connections use official read-only OAuth consent screens. Tokens stay encrypted server-side and are never exposed to browsers. You can request complete data deletion anytime at fresher2work.com/delete-account.',
   },
   {
-    question: 'How do companies and HR teams start hiring on Fresher2Work?',
+    question: 'How can companies and startups start hiring here?',
     answer:
-      'Recruiters and startup founders can click "Recruiter Portal" (/recruiter) or "Post Opening" (/register) right on the website to browse verified fresher profiles, check project scores, save shortlists, and contact candidates directly.',
+      'Companies can visit the Recruiter Portal (/recruiter) or Company Registration (/register) directly on the web to browse verified candidates (/discover), inspect proof scores, save shortlists, and reach out directly.',
   },
 ];
