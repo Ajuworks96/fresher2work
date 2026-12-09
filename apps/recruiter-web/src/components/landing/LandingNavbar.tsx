@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { Menu, X, Download } from 'lucide-react';
 
 const NAV_LINKS = [
-  { href: '#proof-workbench', label: 'Proof Engine' },
-  { href: '#how-it-audits', label: 'Verification Flow' },
-  { href: '#ecosystems', label: 'Candidates & HR' },
-  { href: '/activate', label: 'Discovery Pass' },
-  { href: '/discover', label: 'Browse Talent' },
+  { href: '#tracks', label: 'Who It’s For' },
+  { href: '#how-it-works', label: 'How It Works' },
+  { href: '#pricing', label: 'Plans' },
+  { href: '#faq', label: 'FAQ' },
+  { href: '/u/arjun_p', label: 'Sample Passport' },
 ];
 
 export default function LandingNavbar() {
@@ -56,7 +56,7 @@ export default function LandingNavbar() {
             href="/recruiter"
             className="hidden sm:inline-flex items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0c1633] transition-colors hover:border-[#3e7aa7]/50 hover:text-[#1f357c]"
           >
-            Recruiter Login
+            For Companies
           </Link>
 
           <a
@@ -65,7 +65,7 @@ export default function LandingNavbar() {
             className="inline-flex items-center gap-1.5 rounded-full bg-[#1f357c] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#0c1633] active:scale-[0.98]"
           >
             <Download className="h-3.5 w-3.5 text-[#4ad1c7]" />
-            <span>Get Android App</span>
+            <span>Download App</span>
           </a>
 
           <button
@@ -108,7 +108,7 @@ export default function LandingNavbar() {
               onClick={() => setMobileOpen(false)}
               className="py-1 text-sm font-semibold text-[#1f357c]"
             >
-              Recruiter Login →
+              For Companies (Recruiter Portal) →
             </Link>
           </div>
         </div>
