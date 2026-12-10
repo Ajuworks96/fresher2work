@@ -3,13 +3,23 @@ import fs from 'fs';
 import path from 'path';
 import { NextRequest } from 'next/server';
 
+export type UserRole = 'STUDENT' | 'RECRUITER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+
 export interface AuthPayload {
   id: string;
   userId?: string;
   email: string;
-  role: 'STUDENT' | 'RECRUITER' | 'ADMIN';
+  role: UserRole;
   tv?: number;
   exp: number;
+}
+
+export function isAnyAdminRole(role?: string | null): boolean {
+  return role === 'ADMIN' || role === 'MODERATOR' || role === 'SUPER_ADMIN';
+}
+
+export function isSuperAdminRole(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN';
 }
 
 export interface SignedVerificationReceipt {
@@ -125,7 +135,7 @@ export function createSignedToken(
     id: string;
     userId?: string;
     email: string;
-    role: 'STUDENT' | 'RECRUITER' | 'ADMIN';
+    role: UserRole;
     tokenVersion?: number;
   },
   ttlDays = 14
@@ -174,8 +184,9 @@ export function extractAuthUser(
   req: NextRequest,
   studentsList: any[],
   recruitersList: any[],
-  deletedStudentIds: string[] = []
-): { id: string; userId?: string; email: string; role: 'STUDENT' | 'RECRUITER' | 'ADMIN'; tv?: number } | null {
+  deletedStudentIds: string[] = [],
+  deletedRecruiterIds: string[] = []
+): { id: string; userId?: string; email: string; role: UserRole; tv?: number } | null {
   const authHeader = req.headers.get('authorization') || '';
   if (!authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
@@ -198,6 +209,9 @@ export function extractAuthUser(
       return null;
     }
   } else if (verified.role === 'RECRUITER') {
+    if (deletedRecruiterIds.includes(verified.id)) {
+      return null;
+    }
     const rec = (recruitersList || []).find(
       (r: any) => r && (r.id === verified.id || (r.businessEmail || r.email || '').toLowerCase() === verified.email)
     );

@@ -32,6 +32,7 @@ export default function RecruiterRegisterPage() {
         companyName,
         designation,
         dpdpConsentAccepted: dpdpConsent,
+        ageConfirmed: dpdpConsent,
       } as any);
       localStorage.setItem('ftw_recruiter_token', res.token);
       localStorage.setItem('ftw_recruiter_user', JSON.stringify(res.user));
@@ -174,7 +175,7 @@ export default function RecruiterRegisterPage() {
                 className="mt-0.5 rounded border-slate-300 text-[#1f357c] focus:ring-[#3e7aa7]"
               />
               <span>
-                I consent to Fresher2Work&apos;s{' '}
+                I confirm I am 18+ years old and consent to Fresher2Work&apos;s{' '}
                 <Link href="/privacy" className="text-[#1f357c] font-semibold underline" target="_blank">
                   Privacy Policy (India DPDP Act &amp; IT Act)
                 </Link>{' '}

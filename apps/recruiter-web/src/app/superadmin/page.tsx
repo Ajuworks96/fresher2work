@@ -1,7 +1,7 @@
 'use client';
 
-import AdminPage from '../admin/page';
+import AdminConsole from '@/components/AdminConsole';
 
 export default function SuperAdminPage() {
-  return <AdminPage />;
+  return <AdminConsole portalMode="superadmin" />;
 }

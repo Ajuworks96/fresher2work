@@ -3,7 +3,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import studentsDataRaw from '@/lib/students_data.json';
 import platformDataRaw from '@/lib/platform_data.json';
-import { getDbState, setDbState, getDeletedStudentIds, markStudentDeleted } from '@/lib/db_storage';
+import {
+  getDbState,
+  setDbState,
+  getDeletedStudentIds,
+  markStudentDeleted,
+  getDeletedRecruiterIds,
+  markRecruiterDeleted,
+} from '@/lib/db_storage';
 import {
   extractAuthUser,
   createSignedToken,
@@ -17,6 +24,8 @@ import {
   signVerificationReceipt,
   verifyVerificationReceipt,
   checkRateLimit,
+  isAnyAdminRole,
+  isSuperAdminRole,
 } from '@/lib/auth_utils';
 import {
   saveUploadedBuffer,
@@ -132,6 +141,7 @@ if (!globalStore.__ftw_profile_views) globalStore.__ftw_profile_views = [];
 if (!globalStore.__ftw_otps) globalStore.__ftw_otps = {};
 if (!globalStore.__ftw_users) globalStore.__ftw_users = {};
 if (!globalStore.__ftw_deleted_student_ids) globalStore.__ftw_deleted_student_ids = [];
+if (!globalStore.__ftw_deleted_recruiter_ids) globalStore.__ftw_deleted_recruiter_ids = [];
 if (!globalStore.__ftw_file_owners) globalStore.__ftw_file_owners = {};
 
 function createGmailTransporter() {
@@ -147,28 +157,37 @@ function createGmailTransporter() {
 async function sendTransactionalOtpEmail(
   toEmail: string,
   otp: string,
-  kind: 'VERIFY' | 'RESET',
+  kind: 'VERIFY' | 'RESET' | 'ERASURE',
   recipientName?: string
 ): Promise<boolean> {
   const isReset = kind === 'RESET';
-  const subject = isReset
+  const isErasure = kind === 'ERASURE';
+  const subject = isErasure
+    ? `${otp} is your Fresher2Work permanent account deletion code`
+    : isReset
     ? `${otp} is your Fresher2Work password reset code`
     : `${otp} is your Fresher2Work verification code`;
+
+  const subtitle = isErasure
+    ? 'DPDP Permanent Account Erasure'
+    : isReset
+    ? 'Password Reset Request'
+    : 'Candidate Account Verification';
+
+  const bodyPrompt = isErasure
+    ? 'Please enter the 4-digit security code below to permanently erase your Fresher2Work account and personal data:'
+    : isReset
+    ? 'Please enter the 4-digit security code below to reset your Fresher2Work password:'
+    : 'Please enter the 4-digit verification code below to verify your email address:';
 
   const htmlContent = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
         <h2 style="color: #1f357c; margin: 0; font-size: 24px; font-weight: 800;">Fresher<span style="color: #3e7aa7;">2Work</span></h2>
-        <p style="color: #64748b; font-size: 13px; margin: 4px 0 0 0;">${
-          isReset ? 'Password Reset Request' : 'Candidate Account Verification'
-        }</p>
+        <p style="color: #64748b; font-size: 13px; margin: 4px 0 0 0;">${subtitle}</p>
       </div>
       <p style="color: #334155; font-size: 15px; line-height: 1.5;">Hi <strong>${recipientName || 'User'}</strong>,</p>
-      <p style="color: #334155; font-size: 14px; line-height: 1.5;">${
-        isReset
-          ? 'Please enter the 4-digit security code below to reset your Fresher2Work password:'
-          : 'Please enter the 4-digit verification code below to verify your email address:'
-      }</p>
+      <p style="color: #334155; font-size: 14px; line-height: 1.5;">${bodyPrompt}</p>
       <div style="text-align: center; margin: 28px 0;">
         <span style="display: inline-block; background: #f0f7fb; border: 2px dashed #1f357c; color: #1f357c; font-size: 32px; font-weight: 900; letter-spacing: 10px; padding: 14px 24px; border-radius: 12px;">${otp}</span>
       </div>
@@ -253,7 +272,8 @@ function getAuthUser(req: NextRequest) {
     req,
     studentsList,
     platformData.recruiters || [],
-    globalStore.__ftw_deleted_student_ids || []
+    globalStore.__ftw_deleted_student_ids || [],
+    globalStore.__ftw_deleted_recruiter_ids || []
   );
 }
 
@@ -362,6 +382,22 @@ function enrichStudentRecord(s: any) {
 let lastDbSync = 0;
 const DB_SYNC_INTERVAL_MS = 2000;
 
+function pruneExpiredRetentionState() {
+  const now = Date.now();
+  const otps = globalStore.__ftw_otps || {};
+  for (const [k, rec] of Object.entries(otps)) {
+    if (rec && typeof rec === 'object' && (rec as any).expiresAt && now > (rec as any).expiresAt) {
+      delete otps[k];
+    }
+  }
+  const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
+  if (Array.isArray(globalStore.__ftw_profile_views)) {
+    globalStore.__ftw_profile_views = globalStore.__ftw_profile_views
+      .filter((v: any) => !v?.viewedAt || Date.parse(v.viewedAt) > ninetyDaysAgo)
+      .slice(0, 500);
+  }
+}
+
 async function syncFromDb(): Promise<void> {
   const now = Date.now();
   if (now - lastDbSync < DB_SYNC_INTERVAL_MS && globalStore.__ftw_db_initialized) {
@@ -377,6 +413,7 @@ async function syncFromDb(): Promise<void> {
       dbJobs,
       dbViews,
       deletedIds,
+      deletedRecruiterIds,
       deletedPayIds,
       fileOwners,
     ] = await Promise.all([
@@ -388,13 +425,18 @@ async function syncFromDb(): Promise<void> {
       getDbState<any[]>('jobs', []),
       getDbState<any[]>('profile_views', []),
       getDeletedStudentIds(),
+      getDeletedRecruiterIds(),
       getDbState<string[]>('deleted_payments', []),
       getDbState<Record<string, any>>('uploaded_files_index', {}),
     ]);
 
     const deletedSet = new Set(deletedIds || []);
+    const deletedRecSet = new Set(deletedRecruiterIds || []);
     let activeStudents = (dbStudents || []).filter(
       (s: any) => s && !deletedSet.has(s.id) && !deletedSet.has(s.userId)
+    );
+    const activeDbRecruiters = (dbRecruiters || []).filter(
+      (r: any) => r && !deletedRecSet.has(r.id)
     );
 
     if (activeStudents.length === 0 && defaultSeedStudents.length > 0 && !deletedSet.has(defaultSeedStudents[0].id)) {
@@ -404,7 +446,7 @@ async function syncFromDb(): Promise<void> {
 
     // Automatically upgrade any legacy plaintext recruiter passwords to scrypt hashes
     let recruitersMigrated = false;
-    const cleanRecruiters = (dbRecruiters || []).map((r: any) => {
+    const cleanRecruiters = activeDbRecruiters.map((r: any) => {
       if (r?.password && typeof r.password === 'string' && !r.password.startsWith('scrypt$')) {
         recruitersMigrated = true;
         return { ...r, password: hashPassword(r.password) };
@@ -423,8 +465,10 @@ async function syncFromDb(): Promise<void> {
     globalStore.__ftw_jobs = dbJobs || [];
     globalStore.__ftw_profile_views = dbViews || [];
     globalStore.__ftw_deleted_student_ids = deletedIds || [];
+    globalStore.__ftw_deleted_recruiter_ids = deletedRecruiterIds || [];
     globalStore.__ftw_deleted_payments = deletedPayIds || [];
     globalStore.__ftw_file_owners = fileOwners || {};
+    pruneExpiredRetentionState();
     globalStore.__ftw_db_initialized = true;
     lastDbSync = now;
 
@@ -582,7 +626,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
       if (owner?.privacySettings?.publicPassportEnabled === false) {
         const isAllowedViewer =
           authUser &&
-          (authUser.role === 'ADMIN' ||
+          (isAnyAdminRole(authUser.role) ||
             authUser.role === 'RECRUITER' ||
             authUser.id === owner.id ||
             authUser.userId === owner.userId);
@@ -737,10 +781,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     }
   }
 
-  // 1. Admin Audit Logs (Super Admin Security Monitoring)
+  // 1. Admin Audit Logs (Operations & Super Admin Security Monitoring)
   if (path === 'admin/audit-logs') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const logs = globalStore.__ftw_audit_logs || (await getDbState<any[]>('security_audit_logs', []));
     return NextResponse.json({ logs: (logs || []).slice(0, 200) });
@@ -748,8 +792,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 1b. Admin Analytics
   if (path === 'admin/analytics') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const list = studentsList.map((s) => redactStudentForAudience(enrichStudentRecord(s), 'ADMIN')).filter(Boolean);
     const verifiedCount = list.filter((s: any) => s.verificationStatus === 'VERIFIED').length;
@@ -782,16 +826,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 2. Admin Students
   if (path === 'admin/students') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const list = studentsList.map((s) => redactStudentForAudience(enrichStudentRecord(s), 'ADMIN')).filter(Boolean);
     return NextResponse.json({ students: list });
   }
 
   if (path.startsWith('admin/students/')) {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const sid = path.replace('admin/students/', '');
     const st = studentsList.find((s) => s.id === sid || s.userId === sid);
@@ -801,8 +845,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 3. Admin Companies
   if (path === 'admin/companies') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const deduplicatedComps = deduplicateCompaniesList(
       globalStore.__ftw_companies || platformData.companies || []
@@ -814,8 +858,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 4. Admin Recruiters
   if (path === 'admin/recruiters') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const safeRecruiters = (platformData.recruiters || []).map(({ password: _p, ...rest }: any) => rest);
     return NextResponse.json({ recruiters: safeRecruiters });
@@ -823,8 +867,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 4b. Admin Placements
   if (path === 'admin/placements') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const placements = studentsList
       .filter((s) => s.isHired && s.placement)
@@ -838,10 +882,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     });
   }
 
+  // 4c. Admin Jobs & Proof Requirements Moderation
+  if (path === 'admin/jobs') {
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
+    }
+    return NextResponse.json({
+      jobs: globalStore.__ftw_jobs || [],
+      total: (globalStore.__ftw_jobs || []).length,
+    });
+  }
+
   // 5. Admin Payments
   if (path === 'admin/payments') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const deletedPaymentIds = new Set(globalStore.__ftw_deleted_payments || []);
     if (!platformData.payments || platformData.payments.length === 0) {
@@ -920,9 +975,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     const filtered = domainFilter
       ? allJobs.filter((j) => (j.domainId || '').toLowerCase() === domainFilter || domainFilter === 'all')
       : allJobs;
-    const isRecruiterOrAdmin = authUser && (authUser.role === 'RECRUITER' || authUser.role === 'ADMIN');
+    const isRecruiterOrAdmin = authUser && (authUser.role === 'RECRUITER' || isAnyAdminRole(authUser.role));
     const safeJobs = filtered.map((j) => {
-      if (isRecruiterOrAdmin && (j.recruiterId === authUser.id || authUser.role === 'ADMIN')) {
+      if (isRecruiterOrAdmin && (j.recruiterId === authUser.id || isAnyAdminRole(authUser.role))) {
         return j;
       }
       const { applicants: _apps, ...publicJob } = j;
@@ -936,7 +991,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 6. Discovery Talents List (Requires Recruiter/Admin Auth + Redacts Contact PII until Reveal)
   if (path === 'discovery/talents') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json(
         { error: 'Unauthorized: Corporate Recruiter sign-in required to browse candidate talent pool.' },
         { status: 401 }
@@ -1091,7 +1146,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 7. Single Talent Detail (Recruiter/Admin Only + Redacts Contact PII until Reveal)
   if (path.startsWith('discovery/talents/')) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized: Recruiter authentication required.' }, { status: 401 });
     }
     const talentId = path.replace('discovery/talents/', '');
@@ -1099,12 +1154,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     if (!student) {
       return NextResponse.json({ error: 'Talent not found' }, { status: 404 });
     }
-    if (student.privacySettings?.publicPassportEnabled === false && authUser.role !== 'ADMIN') {
+    if (student.privacySettings?.publicPassportEnabled === false && !isAnyAdminRole(authUser.role)) {
       return NextResponse.json({ error: 'Candidate has restricted profile discovery.' }, { status: 403 });
     }
 
     if (student.isHired || student.placement) {
-      const isSuperAdmin = authUser.role === 'ADMIN';
+      const isSuperAdmin = isAnyAdminRole(authUser.role);
       const isHiringOrg =
         student.placement?.recruiterId === authUser.id ||
         (student.placement?.companyId &&
@@ -1169,7 +1224,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     if (student.privacySettings?.publicPassportEnabled === false) {
       const isSelfOrAdmin =
         authUser &&
-        (authUser.role === 'ADMIN' || authUser.id === student.id || authUser.userId === student.userId);
+        (isAnyAdminRole(authUser.role) || authUser.id === student.id || authUser.userId === student.userId);
       if (!isSelfOrAdmin) {
         return NextResponse.json(
           { error: 'Candidate has set their Talent Passport visibility to Private.' },
@@ -1211,6 +1266,42 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     });
   }
 
+  // 8a. Recruiter Right of Access / Data Export (DPDP Act 2023 Sec 11)
+  if (path === 'recruiters/me/export-data' || path === 'discovery/recruiter/me/export-data') {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
+      return NextResponse.json({ error: 'Unauthorized: Recruiter sign-in required.' }, { status: 401 });
+    }
+    const recruiterData = (platformData.recruiters || []).find(
+      (r: any) =>
+        r.id === authUser.id ||
+        (r.businessEmail || '').toLowerCase() === authUser.email ||
+        (r.email || '').toLowerCase() === authUser.email
+    );
+    if (!recruiterData) {
+      return NextResponse.json({ error: 'Recruiter profile not found.' }, { status: 404 });
+    }
+    const { password: _rp, tokenVersion: _rtv, ...safeRec } = recruiterData;
+    const companyData = (platformData.companies || []).find((c: any) => c.id === recruiterData.companyId) || null;
+    const postedJobs = (globalStore.__ftw_jobs || []).filter((j: any) => j.recruiterId === recruiterData.id);
+    const shortlists = (globalStore.__ftw_shortlists || []).filter((sl: any) => sl.recruiterId === recruiterData.id);
+
+    await appendSecurityAuditLog('DATA_EXPORTED', {
+      actorId: recruiterData.id,
+      actorRole: 'RECRUITER',
+      ipHash: hashClientIp(req),
+      details: 'Recruiter exported personal and hiring organization JSON archive (DPDP Act Right of Access).',
+    });
+
+    return NextResponse.json({
+      exportedAt: new Date().toISOString(),
+      legalBasis: 'India DPDP Act 2023 (Section 11) & Information Technology Act 2000',
+      recruiter: safeRec,
+      company: companyData,
+      postedJobs,
+      shortlists,
+    });
+  }
+
   // 8. Recruiter Profile
   if (
     path === 'recruiters/profile' ||
@@ -1218,7 +1309,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
     path === 'recruiter/profile' ||
     path === 'recruiter/me'
   ) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized: Recruiter sign-in required.' }, { status: 401 });
     }
     const recruiterData = (platformData.recruiters || []).find(
@@ -1236,7 +1327,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 8b. Recruiter Company Profile (Strict ownership match — no companies[0] bleed!)
   if (path === 'discovery/company' || path === 'recruiters/company' || path === 'company') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized: Recruiter sign-in required.' }, { status: 401 });
     }
     const recruiterData = (platformData.recruiters || []).find(
@@ -1259,13 +1350,28 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
 
   // 9. Recruiter Shortlists (Strictly Scoped per Recruiter)
   if (path === 'recruiters/shortlists' || path === 'discovery/shortlists') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized: Recruiter sign-in required.' }, { status: 401 });
     }
     const lists = (globalStore.__ftw_shortlists || []).filter(
-      (sl: any) => sl.recruiterId === authUser.id || authUser.role === 'ADMIN'
+      (sl: any) => sl.recruiterId === authUser.id || isAnyAdminRole(authUser.role)
     );
     return NextResponse.json({ shortlists: lists });
+  }
+
+  // 9b. Candidate Payment History
+  if (path === 'payments/history') {
+    const currentStudent = resolveAuthenticatedStudent(authUser, studentsList, globalStore.__ftw_users);
+    if (!currentStudent) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+    const emailLower = (currentStudent.email || '').toLowerCase();
+    const history = (globalStore.__ftw_payments || []).filter(
+      (p: any) =>
+        p.studentId === currentStudent.id ||
+        (emailLower && (p.candidateEmail || p.user?.email || '').toLowerCase() === emailLower)
+    );
+    return NextResponse.json({ history });
   }
 
   // 10. Candidate Right to Access / Data Export (DPDP Act 2023 Sec 11 & 12)
@@ -1717,14 +1823,71 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
     }
 
-    // Super Admin Authentication (Strictly reads server environment variable — zero hardcoded fallback!)
-    const adminPass = process.env.ADMIN_PASSWORD || process.env.SUPERADMIN_PASSWORD;
+    // Moderator & Super Admin Authentication (Strictly reads server environment variables — zero hardcoded fallback!)
+    const adminPass = process.env.SUPERADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
+    const moderatorPass = process.env.MODERATOR_PASSWORD;
+
+    if (email === 'moderator@fresher2work.com' || email === 'ops@fresher2work.com') {
+      if (!moderatorPass) {
+        return NextResponse.json(
+          { error: 'Moderator credentials are not configured on server environment.' },
+          { status: 503 }
+        );
+      }
+      if (safeStringEqual(password, moderatorPass)) {
+        const modId = 'mod-f2w-01';
+        const token = createSignedToken({ id: modId, email, role: 'MODERATOR' });
+        await appendSecurityAuditLog('LOGIN_SUCCESS', {
+          actorId: modId,
+          actorRole: 'MODERATOR',
+          ipHash,
+          details: 'Operations Moderator Admin login succeeded.',
+        });
+        return NextResponse.json({
+          token,
+          user: {
+            id: modId,
+            email,
+            role: 'MODERATOR',
+            fullName: 'Operations Moderator',
+          },
+        });
+      }
+      await appendSecurityAuditLog('LOGIN_FAILED', {
+        actorId: email,
+        actorRole: 'MODERATOR',
+        ipHash,
+        details: 'Incorrect moderator password attempt.',
+      });
+      return NextResponse.json({ error: 'Incorrect administrator password.' }, { status: 401 });
+    }
+
     if (
       email === 'admin@fresher2work.com' ||
       email === 'superadmin@fresher2work.com' ||
       email === 'admin@freshertowork.com' ||
       email === 'superadmin@freshertowork.com'
     ) {
+      if (moderatorPass && safeStringEqual(password, moderatorPass) && (!adminPass || !safeStringEqual(password, adminPass))) {
+        const modId = 'mod-f2w-01';
+        const token = createSignedToken({ id: modId, email, role: 'MODERATOR' });
+        await appendSecurityAuditLog('LOGIN_SUCCESS', {
+          actorId: modId,
+          actorRole: 'MODERATOR',
+          ipHash,
+          details: 'Operations Moderator Admin login succeeded.',
+        });
+        return NextResponse.json({
+          token,
+          user: {
+            id: modId,
+            email,
+            role: 'MODERATOR',
+            fullName: 'Operations Moderator',
+          },
+        });
+      }
+
       if (!adminPass) {
         return NextResponse.json(
           { error: 'Administrator credentials are not configured on server environment.' },
@@ -1733,10 +1896,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
       }
       if (safeStringEqual(password, adminPass)) {
         const adminId = 'c8446f3a-f798-433b-9938-c8439fab1c2a';
-        const token = createSignedToken({ id: adminId, email: 'admin@fresher2work.com', role: 'ADMIN' });
+        const token = createSignedToken({ id: adminId, email: 'admin@fresher2work.com', role: 'SUPER_ADMIN' });
         await appendSecurityAuditLog('LOGIN_SUCCESS', {
           actorId: adminId,
-          actorRole: 'ADMIN',
+          actorRole: 'SUPER_ADMIN',
           ipHash,
           details: 'Super Admin login succeeded.',
         });
@@ -1745,14 +1908,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
           user: {
             id: adminId,
             email: 'admin@fresher2work.com',
-            role: 'ADMIN',
+            role: 'SUPER_ADMIN',
             fullName: 'Super Administrator',
           },
         });
       }
       await appendSecurityAuditLog('LOGIN_FAILED', {
         actorId: email,
-        actorRole: 'ADMIN',
+        actorRole: 'SUPER_ADMIN',
         ipHash,
         details: 'Incorrect administrator password attempt.',
       });
@@ -1891,12 +2054,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
       return NextResponse.json({ error: `Too many registrations. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
     }
 
-    const { fullName, email, password, phone, role, companyName, designation, dpdpConsentAccepted, domainId } = body;
+    const { fullName, email, password, phone, role, companyName, designation, dpdpConsentAccepted, ageConfirmed, domainId } = body;
     const cleanEmail = (email || '').toLowerCase().trim();
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password || String(password).length < 6) {
       return NextResponse.json(
         { error: 'Valid email address and strong password (minimum 6 characters) are required.' },
+        { status: 400 }
+      );
+    }
+
+    if (dpdpConsentAccepted !== true) {
+      return NextResponse.json(
+        { error: 'Explicit affirmative consent to our Privacy Policy, Terms (India DPDP Act 2023), and 18+ eligibility is required.' },
         { status: 400 }
       );
     }
@@ -1914,7 +2084,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
     const hashedPassword = hashPassword(password);
     const consentMeta = {
-      accepted: dpdpConsentAccepted !== false,
+      accepted: true,
+      age18PlusConfirmed: ageConfirmed !== false,
       policyVersion: '2026-12',
       acceptedAt: new Date().toISOString(),
       ipHash,
@@ -2303,8 +2474,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 2f. Super Admin: Set/Reset Student Password
   if (path.includes('admin/students/') && path.endsWith('/password')) {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isSuperAdminRole(authUser.role)) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Super Admin privileges required to reset account passwords.' },
+        { status: 403 }
+      );
     }
     const studentId = path.replace('admin/students/', '').replace('/password', '');
     const { newPassword } = body;
@@ -2332,8 +2506,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 2g. Super Admin: Set/Reset Recruiter Password
   if (path.includes('admin/recruiters/') && path.endsWith('/password')) {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isSuperAdminRole(authUser.role)) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Super Admin privileges required to reset account passwords.' },
+        { status: 403 }
+      );
     }
     const recId = path.replace('admin/recruiters/', '').replace('/password', '');
     const { newPassword } = body;
@@ -2355,8 +2532,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 3. Admin: Create Recruiter & Company
   if (path === 'admin/recruiters') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const {
       fullName,
@@ -2433,8 +2610,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 4. Admin: Create Company
   if (path === 'admin/companies') {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
     const comps = deduplicateCompaniesList(globalStore.__ftw_companies || platformData.companies || []);
     const norm = normalizeCompanyName(body.name || body.companyName);
@@ -2460,7 +2637,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 4b. Recruiter: Post Job Opening / Proof Challenge
   if (path === 'discovery/jobs') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter login required to post opportunities.' }, { status: 401 });
     }
     const rec = (platformData.recruiters || []).find(
@@ -2542,21 +2719,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 5. Contact Reveal (Strict Consent & Audit Logged under India DPDP Act)
   if (path.startsWith('discovery/talents/') && path.endsWith('/contact')) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
     }
     const talentId = path.split('/')[2];
     const student = studentsList.find((s) => s.id === talentId);
     if (!student) return NextResponse.json({ error: 'Talent not found' }, { status: 404 });
 
-    if (student.privacySettings?.allowRecruiterContactReveal === false && authUser.role !== 'ADMIN') {
+    if (student.privacySettings?.allowRecruiterContactReveal === false && !isAnyAdminRole(authUser.role)) {
       return NextResponse.json(
         { error: 'Candidate has disabled direct contact reveals in their privacy preferences.' },
         { status: 403 }
       );
     }
 
-    if (student.isHired && authUser.role !== 'ADMIN' && student.placement?.recruiterId !== authUser.id) {
+    if (student.isHired && !isAnyAdminRole(authUser.role) && student.placement?.recruiterId !== authUser.id) {
       return NextResponse.json(
         { error: 'Candidate has been hired. Contact details are locked to unauthorized recruiters.' },
         { status: 403 }
@@ -2590,7 +2767,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
 
   // 6. Hire Candidate (Strict Authenticated Recruiter Match — Zero recruiters[0] fallback)
   if (path.startsWith('discovery/talents/') && path.endsWith('/hire')) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
     }
     const talentId = path.split('/')[2];
@@ -2658,7 +2835,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
     path === 'discovery/shortlist' ||
     (path.startsWith('discovery/talents/') && path.endsWith('/shortlist'))
   ) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
     }
     let studentId = body?.studentId;
@@ -3046,7 +3223,92 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
     );
   }
 
-  // 11. Student Self Account Deletion (Strictly Authenticated — Zero Arbitrary Email Takeover!)
+  // 11. Web DPDP OTP Account Erasure Request & Confirm (For Uninstalled Mobile / Recruiter Users)
+  if (path === 'auth/request-erasure-otp') {
+    const targetEmail = (body.email || '').toLowerCase().trim();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      return NextResponse.json({ error: 'Valid registered email address is required.' }, { status: 400 });
+    }
+    const rl = checkRateLimit(`erasure-otp:${ipHash}:${targetEmail}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: `Too many requests. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
+    }
+
+    const cand = studentsList.find((s: any) => (s.email || '').toLowerCase() === targetEmail);
+    const rec = (platformData.recruiters || []).find(
+      (r: any) => (r.businessEmail || r.email || '').toLowerCase() === targetEmail
+    );
+    if (cand || rec) {
+      const otp = crypto.randomInt(1000, 10000).toString();
+      globalStore.__ftw_otps[`erasure:${targetEmail}`] = {
+        code: otp,
+        attempts: 0,
+        expiresAt: Date.now() + 10 * 60 * 1000,
+      };
+      await sendTransactionalOtpEmail(targetEmail, otp, 'ERASURE', cand?.fullName || rec?.fullName || 'User');
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'If this email is registered on Fresher2Work, a 4-digit deletion confirmation code has been sent.',
+    });
+  }
+
+  if (path === 'auth/confirm-erasure-otp') {
+    const targetEmail = (body.email || '').toLowerCase().trim();
+    const rawOtp = String(body.otp || '').trim();
+    const rl = checkRateLimit(`confirm-erasure:${ipHash}:${targetEmail}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
+    }
+
+    const record = globalStore.__ftw_otps?.[`erasure:${targetEmail}`];
+    const expired = record?.expiresAt ? Date.now() > record.expiresAt : false;
+    if (!record || !record.code || expired || !rawOtp) {
+      return NextResponse.json({ error: 'Invalid or expired verification code.' }, { status: 400 });
+    }
+    if (!safeStringEqual(rawOtp, String(record.code))) {
+      record.attempts = (record.attempts || 0) + 1;
+      if (record.attempts >= 5) delete globalStore.__ftw_otps[`erasure:${targetEmail}`];
+      return NextResponse.json({ error: 'Invalid or expired verification code.' }, { status: 400 });
+    }
+
+    delete globalStore.__ftw_otps[`erasure:${targetEmail}`];
+    const cand = studentsList.find((s: any) => (s.email || '').toLowerCase() === targetEmail);
+    const rec = (platformData.recruiters || []).find(
+      (r: any) => (r.businessEmail || r.email || '').toLowerCase() === targetEmail
+    );
+    if (cand) {
+      await permanentlyEraseStudentAccount(cand, ipHash);
+    }
+    if (rec) {
+      await permanentlyEraseRecruiterAccount(rec, ipHash);
+    }
+    return NextResponse.json({
+      success: true,
+      message: 'Your account, uploaded files, OAuth tokens, and personal data have been permanently erased.',
+    });
+  }
+
+  // 11b. Recruiter Self Account Deletion (DPDP Act Right to Erasure)
+  if (path === 'recruiters/me/delete' || path === 'discovery/recruiter/me/delete') {
+    if (!authUser || authUser.role !== 'RECRUITER') {
+      return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
+    }
+    const rec = (platformData.recruiters || []).find(
+      (r: any) => r.id === authUser.id || (r.businessEmail || r.email || '').toLowerCase() === authUser.email
+    );
+    if (!rec) {
+      return NextResponse.json({ error: 'Recruiter account not found.' }, { status: 404 });
+    }
+    await permanentlyEraseRecruiterAccount(rec, ipHash);
+    return NextResponse.json({
+      success: true,
+      message: 'Recruiter account, posted openings, shortlists, and personal data permanently erased.',
+    });
+  }
+
+  // 11c. Student Self Account Deletion (Strictly Authenticated — Zero Arbitrary Email Takeover!)
   if (path === 'auth/delete-account' || path === 'students/me/delete') {
     if (!authUser) {
       return NextResponse.json({ error: 'Authentication required to delete account.' }, { status: 401 });
@@ -3144,6 +3406,40 @@ async function permanentlyEraseStudentAccount(removed: any, ipHash: string) {
   });
 }
 
+async function permanentlyEraseRecruiterAccount(recruiter: any, ipHash: string) {
+  platformData.recruiters = (platformData.recruiters || []).filter((r: any) => r.id !== recruiter.id);
+  globalStore.__ftw_recruiters = platformData.recruiters;
+
+  if (!Array.isArray(globalStore.__ftw_deleted_recruiter_ids)) {
+    globalStore.__ftw_deleted_recruiter_ids = [];
+  }
+  if (recruiter?.id && !globalStore.__ftw_deleted_recruiter_ids.includes(recruiter.id)) {
+    globalStore.__ftw_deleted_recruiter_ids.push(recruiter.id);
+    await markRecruiterDeleted(recruiter.id);
+  }
+
+  globalStore.__ftw_shortlists = (globalStore.__ftw_shortlists || []).filter(
+    (sl: any) => sl.recruiterId !== recruiter.id
+  );
+  globalStore.__ftw_jobs = (globalStore.__ftw_jobs || []).filter(
+    (j: any) => j.recruiterId !== recruiter.id
+  );
+
+  await Promise.all([
+    setDbState('recruiters', platformData.recruiters),
+    setDbState('shortlists', globalStore.__ftw_shortlists),
+    setDbState('jobs', globalStore.__ftw_jobs),
+  ]);
+
+  await appendSecurityAuditLog('ACCOUNT_DELETED', {
+    actorId: recruiter.id,
+    actorRole: 'RECRUITER',
+    targetId: recruiter.id,
+    ipHash,
+    details: 'Permanent DPDP recruiter data erasure completed across DB, shortlists, and jobs.',
+  });
+}
+
 // =============================================================================
 // PATCH HANDLER
 // =============================================================================
@@ -3156,8 +3452,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ro
   const ipHash = hashClientIp(req);
 
   if (path.startsWith('admin/')) {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
     }
   }
 
@@ -3210,7 +3506,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ro
     await setDbState('students', studentsList);
     await appendSecurityAuditLog('ADMIN_ACTION', {
       actorId: authUser!.id,
-      actorRole: 'ADMIN',
+      actorRole: authUser!.role,
       targetId: student.id,
       ipHash,
       details: `Moderated candidate status=${student.moderationStatus}, activated=${student.isActivated}`,
@@ -3381,7 +3677,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ rout
   }
 
   if (path === 'discovery/recruiter/me' || path === 'recruiters/profile' || path === 'recruiter/me') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
     }
     const recruiterData = (platformData.recruiters || []).find(
@@ -3400,7 +3696,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ rout
 
   // Update Company Profile (Strict ownership check — no companies[0] bleed!)
   if (path === 'discovery/company' || path === 'recruiters/company' || path === 'company') {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
     }
     const recruiterData = (platformData.recruiters || []).find(
@@ -3450,6 +3746,23 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
     });
   }
 
+  // 0a. Recruiter Self Account Deletion (DPDP Act Right to Erasure)
+  if (path === 'recruiters/me' || path === 'discovery/recruiter/me') {
+    if (!authUser || authUser.role !== 'RECRUITER') {
+      return NextResponse.json({ error: 'Recruiter authentication required.' }, { status: 401 });
+    }
+    const rec = (platformData.recruiters || []).find(
+      (r: any) => r.id === authUser.id || (r.businessEmail || r.email || '').toLowerCase() === authUser.email
+    );
+    if (rec) {
+      await permanentlyEraseRecruiterAccount(rec, ipHash);
+    }
+    return NextResponse.json({
+      success: true,
+      message: 'Recruiter account, posted openings, shortlists, and personal data permanently deleted.',
+    });
+  }
+
   // 0b. Delete Student Project / Work Sample / Education
   if (
     path.startsWith('students/me/projects/') ||
@@ -3476,7 +3789,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
 
   // 0c. Delete Recruiter Job / Challenge (Strict Owner/Admin Check)
   if (path.startsWith('discovery/jobs/')) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
     const jobId = path.replace('discovery/jobs/', '');
@@ -3484,7 +3797,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
     if (!targetJob) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
-    if (authUser.role !== 'ADMIN' && targetJob.recruiterId !== authUser.id) {
+    if (!isAnyAdminRole(authUser.role) && targetJob.recruiterId !== authUser.id) {
       return NextResponse.json({ error: 'Forbidden: Only the posting recruiter can delete this job.' }, { status: 403 });
     }
     globalStore.__ftw_jobs = (globalStore.__ftw_jobs || []).filter((j: any) => j.id !== jobId);
@@ -3492,10 +3805,31 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
     return NextResponse.json({ success: true });
   }
 
-  // Strict Admin Role Checks
+  // Admin & Moderator: Delete / Remove Posted Job Opening
+  if (path.startsWith('admin/jobs/')) {
+    if (!authUser || !isAnyAdminRole(authUser.role)) {
+      return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 });
+    }
+    const jobId = path.replace('admin/jobs/', '');
+    globalStore.__ftw_jobs = (globalStore.__ftw_jobs || []).filter((j: any) => j.id !== jobId);
+    await setDbState('jobs', globalStore.__ftw_jobs);
+    await appendSecurityAuditLog('ADMIN_ACTION', {
+      actorId: authUser.id,
+      actorRole: authUser.role,
+      targetId: jobId,
+      ipHash,
+      details: `Removed job posting ${jobId}.`,
+    });
+    return NextResponse.json({ success: true });
+  }
+
+  // Strict Super Admin Role Checks for Destructive Account / Financial Erasure
   if (path.startsWith('admin/')) {
-    if (!authUser || authUser.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin role required.' }, { status: 403 });
+    if (!authUser || !isSuperAdminRole(authUser.role)) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Super Admin privileges required for permanent deletion.' },
+        { status: 403 }
+      );
     }
   }
 
@@ -3562,7 +3896,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
     path.startsWith('recruiters/shortlists/') ||
     (path.startsWith('discovery/talents/') && path.endsWith('/shortlist'))
   ) {
-    if (!authUser || (authUser.role !== 'RECRUITER' && authUser.role !== 'ADMIN')) {
+    if (!authUser || (authUser.role !== 'RECRUITER' && !isAnyAdminRole(authUser.role))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const studentId =
@@ -3573,7 +3907,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ r
     globalStore.__ftw_shortlists = (globalStore.__ftw_shortlists || []).filter(
       (s: any) =>
         !((s.studentId === studentId || s.id === studentId) &&
-          (s.recruiterId === authUser.id || authUser.role === 'ADMIN'))
+          (s.recruiterId === authUser.id || isAnyAdminRole(authUser.role)))
     );
     await setDbState('shortlists', globalStore.__ftw_shortlists);
     return NextResponse.json({ success: true, message: 'Candidate removed from shortlists' });

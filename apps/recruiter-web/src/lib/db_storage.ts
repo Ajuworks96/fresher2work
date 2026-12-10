@@ -17,7 +17,9 @@ function ensureDataDir(): void {
   try {
     const dir = path.dirname(DISK_BACKUP_PATH);
     if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    } else {
+      fs.chmodSync(dir, 0o700);
     }
   } catch (_) {}
 }
@@ -39,7 +41,8 @@ function writeDiskCache(key: string, value: any): void {
     ensureDataDir();
     const cache = readDiskCache();
     cache[key] = value;
-    fs.writeFileSync(DISK_BACKUP_PATH, JSON.stringify(cache, null, 2), 'utf-8');
+    fs.writeFileSync(DISK_BACKUP_PATH, JSON.stringify(cache, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    fs.chmodSync(DISK_BACKUP_PATH, 0o600);
   } catch (err) {
     console.warn('[DB Storage] Failed to write disk backup cache:', err);
   }
@@ -161,9 +164,24 @@ export async function setDbState(key: string, value: any): Promise<void> {
   }
 }
 
-// Deleted Students Tracking
+// Deleted Students & Recruiters Tracking (DPDP Erasure Revocation)
 export async function getDeletedStudentIds(): Promise<string[]> {
   return await getDbState<string[]>('deleted_student_ids', []);
+}
+
+export async function getDeletedRecruiterIds(): Promise<string[]> {
+  return await getDbState<string[]>('deleted_recruiter_ids', []);
+}
+
+export async function markRecruiterDeleted(recruiterId: string): Promise<void> {
+  const current = await getDeletedRecruiterIds();
+  if (!current.includes(recruiterId)) {
+    current.push(recruiterId);
+    await setDbState('deleted_recruiter_ids', current);
+  }
+  const recruiters = await getDbState<any[]>('recruiters', []);
+  const filtered = recruiters.filter((r: any) => r.id !== recruiterId);
+  await setDbState('recruiters', filtered);
 }
 
 export async function markStudentDeleted(studentId: string): Promise<void> {

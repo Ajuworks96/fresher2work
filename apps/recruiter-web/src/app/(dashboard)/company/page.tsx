@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { CompanyProfile, RecruiterProfile, CompanyVerificationStatus } from '@fresher2work/types';
 import { recruiterApi } from '@/lib/api';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Download, ShieldCheck, Trash2 } from 'lucide-react';
 
 export default function CompanyProfilePage() {
   const [company, setCompany] = useState<CompanyProfile | null>(null);
@@ -11,6 +11,8 @@ export default function CompanyProfilePage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deletingAcc, setDeletingAcc] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
   // Form states
@@ -79,6 +81,59 @@ export default function CompanyProfilePage() {
       alert(err.message || 'Failed to update company profile');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExportRecruiterData = async () => {
+    setExporting(true);
+    try {
+      const token = localStorage.getItem('ftw_recruiter_token');
+      const res = await fetch('/api/v1/recruiters/me/export-data', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Export failed');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fresher2work_recruiter_dpdp_export_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setSuccessMsg('Personal & hiring organization data exported (DPDP Act 2023).');
+      setTimeout(() => setSuccessMsg(''), 3500);
+    } catch (err: any) {
+      alert(err.message || 'Could not export data');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDeleteRecruiterAccount = async () => {
+    if (
+      !confirm(
+        'Permanently delete your recruiter account, posted jobs, and saved shortlists under the India DPDP Act 2023? This action cannot be undone.'
+      )
+    ) {
+      return;
+    }
+    setDeletingAcc(true);
+    try {
+      const token = localStorage.getItem('ftw_recruiter_token');
+      const res = await fetch('/api/v1/recruiters/me', {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Deletion failed');
+      localStorage.removeItem('ftw_recruiter_token');
+      localStorage.removeItem('ftw_recruiter_user');
+      window.location.href = '/recruiter';
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete recruiter account');
+      setDeletingAcc(false);
     }
   };
 
@@ -297,6 +352,44 @@ export default function CompanyProfilePage() {
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Account Role</p>
                 <p className="text-[#1f357c] font-bold mt-0.5">Verified Recruiter</p>
               </div>
+            </div>
+          </div>
+
+          {/* DPDP Act Data Ownership Card */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#1f357c]" />
+                <h4 className="text-sm font-extrabold text-slate-900">
+                  Data Privacy &amp; Compliance (India DPDP Act 2023)
+                </h4>
+              </div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                Self-Service Rights Active
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              Export your complete recruiter profile, posted challenges, and shortlist records in JSON format, or permanently erase your account anytime.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleExportRecruiterData}
+                disabled={exporting}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5 text-[#1f357c]" />
+                {exporting ? 'Exporting...' : 'Download Recruiter Data (JSON)'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteRecruiterAccount}
+                disabled={deletingAcc}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-4 py-2 text-xs font-bold text-rose-700 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deletingAcc ? 'Deleting Account...' : 'Delete Recruiter Account Permanently'}
+              </button>
             </div>
           </div>
         </div>

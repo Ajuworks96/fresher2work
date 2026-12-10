@@ -67,6 +67,7 @@ class ApiService {
         if (phone != null && phone.isNotEmpty) 'phone': phone,
         if (domainId != null && domainId.isNotEmpty) 'domainId': domainId,
         'dpdpConsentAccepted': dpdpConsentAccepted,
+        'ageConfirmed': dpdpConsentAccepted,
         'role': 'STUDENT',
       }),
     );

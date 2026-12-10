@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import DeleteAccountForm from './DeleteAccountForm';
 import { Trash2, ShieldAlert, ArrowLeft, CheckCircle2, Mail, Phone, Lock, FileText, AlertTriangle } from 'lucide-react';
 
 export const metadata = {
@@ -82,8 +83,10 @@ export default function DeleteAccountPage() {
               <h2 className="text-xl font-bold">Method 2: Web or Email Erasure Request</h2>
             </div>
             <p className="mt-4 text-slate-700">
-              If you have uninstalled the app or cannot access your account, you can submit an erasure request directly to our Data Protection and Grievance Officer:
+              If you have uninstalled the app or cannot access your account, you can erase your account instantly using Email OTP verification below or request manual assistance from our Grievance Officer:
             </p>
+
+            <DeleteAccountForm />
             
             <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-5 space-y-3 text-sm">
               <div className="flex items-start gap-3">

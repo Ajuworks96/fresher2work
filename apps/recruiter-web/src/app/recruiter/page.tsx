@@ -76,9 +76,13 @@ export default function RecruiterPortalPage() {
         throw new Error(data.error || 'Authentication failed. Please verify your credentials.');
       }
 
-      // Ensure user has recruiter or admin role
       const userRole = data.user?.role;
-      if (userRole !== 'RECRUITER' && userRole !== 'ADMIN') {
+      if (
+        userRole !== 'RECRUITER' &&
+        userRole !== 'ADMIN' &&
+        userRole !== 'MODERATOR' &&
+        userRole !== 'SUPER_ADMIN'
+      ) {
         throw new Error('Access Denied: This portal is exclusively for verified corporate recruiters.');
       }
 

@@ -363,7 +363,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controlAffinity: ListTileControlAffinity.leading,
                 activeColor: AppColors.bluePrimary,
                 title: Text(
-                  'I consent to Fresher2Work\'s Privacy Policy & Terms (India IT Act & DPDP Act 2023) to verify my proofs and display my Talent Passport.',
+                  'I confirm I am 18+ years old and consent to Fresher2Work\'s Privacy Policy & Terms (India IT Act & DPDP Act 2023) to verify my proofs and display my Talent Passport.',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
                     color: AppColors.textMuted,
