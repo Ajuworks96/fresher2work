@@ -512,6 +512,7 @@ export interface WebsiteSeoAuditResult {
   gtmIds: string[];
   metaPixelIds: string[];
   googleAdsIds: string[];
+  hasGoogleAds: boolean;
   hasMetaPixel: boolean;
   hasGoogleAnalytics: boolean;
   detectedStack: string[];
@@ -829,6 +830,9 @@ export async function auditWebsiteAndSeo(
   if (hasMetaPixel) {
     highlights.push(metaPixelIds.length > 0 ? `Meta Pixel Active (${metaPixelIds[0]})` : 'Meta Pixel Detected');
   }
+  if (googleAdsIds.length > 0) {
+    highlights.push(`Google Ads Tag Active (${googleAdsIds[0]})`);
+  }
   if (hasSchemaJsonLd) highlights.push('Schema.org JSON-LD');
   if (sitemapOk) highlights.push('XML Sitemap Live');
 
@@ -865,6 +869,7 @@ export async function auditWebsiteAndSeo(
     gtmIds,
     metaPixelIds,
     googleAdsIds,
+    hasGoogleAds: googleAdsIds.length > 0,
     hasMetaPixel,
     hasGoogleAnalytics,
     detectedStack: stack,

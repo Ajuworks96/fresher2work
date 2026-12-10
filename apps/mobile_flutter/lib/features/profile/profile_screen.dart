@@ -13,6 +13,7 @@ import '../auth/login_screen.dart';
 import '../legal/legal_policy_screen.dart';
 import '../projects/widgets/file_upload_zone.dart';
 import 'edit_profile_screen.dart';
+import 'widgets/connected_accounts_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -135,6 +136,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<ProofItem> _storedProofs = [];
   List<UploadedFileModel> _resumeDocs = [];
   Map<String, dynamic> _apiIntegrations = const {};
+  Map<String, dynamic> _providerStatus = const {};
+  String _challengeCode = '';
   String _username = '';
   int _totalProfileViews = 0;
   bool _publicPassportEnabled = true;
@@ -376,9 +379,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
             .map((e) => ProofItem.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
-      final integrationsMap = st['apiIntegrations'] is Map
+      Map<String, dynamic> integrationsMap = st['apiIntegrations'] is Map
           ? Map<String, dynamic>.from(st['apiIntegrations'] as Map)
           : const <String, dynamic>{};
+      Map<String, dynamic> providerMap = _providerStatus;
+      String challenge = _challengeCode;
+      try {
+        final intRes = await ApiService.getIntegrationsStatus();
+        if (intRes['providers'] is Map) {
+          providerMap = Map<String, dynamic>.from(intRes['providers'] as Map);
+        }
+        if (intRes['connected'] is Map) {
+          integrationsMap = Map<String, dynamic>.from(intRes['connected'] as Map);
+        }
+      } catch (_) {}
+      try {
+        final chRes = await ApiService.getVerificationChallenge();
+        if (chRes['challengeCode'] != null) {
+          challenge = chRes['challengeCode'].toString();
+        }
+      } catch (_) {}
       final serverUsername = (st['username'] as String?) ??
           (st['slug'] as String?) ??
           (name.isNotEmpty
@@ -431,6 +451,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _isActivated = activated;
           _storedProofs = resolvedProofs;
           _apiIntegrations = integrationsMap;
+          _providerStatus = providerMap;
+          _challengeCode = challenge;
           _username = serverUsername;
           _totalProfileViews = radarViews;
           _publicPassportEnabled = privacyMap['publicPassportEnabled'] != false;
@@ -523,6 +545,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          const SizedBox(width: 10),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.redAccent,
@@ -1209,6 +1232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 10),
                       OutlinedButton.icon(
                         onPressed: _navigateToEditProfile,
                         icon: const Icon(Icons.edit_outlined, size: 14),
@@ -1383,12 +1407,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF10B981)),
                 const SizedBox(width: 3),
               ],
-              Text(
-                value,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: isVerified ? const Color(0xFF10B981) : AppColors.textDark,
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: isVerified ? const Color(0xFF10B981) : AppColors.textDark,
+                  ),
                 ),
               ),
             ],
@@ -1453,8 +1481,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final passportUrl = 'https://fresher2work.com/u/$passportHandle';
     final badgeSnippet = '[![Verified by Fresher2Work](https://img.shields.io/badge/Fresher2Work-API%20Verified-10B981?style=flat-square)]($passportUrl)';
 
+    final isDev = DomainConstants.isDeveloperDomain(_currentDomainId);
+    final isMarketing = DomainConstants.isMarketingDomain(_currentDomainId);
+    final hasGoogleAdsProof = _storedProofs.any((p) {
+      final ads = p.seoAudit?['googleAdsIds'];
+      return (ads is List && ads.isNotEmpty) ||
+          p.categoryBadge.toLowerCase().contains('google ads') ||
+          p.title.toLowerCase().contains('google ads');
+    });
+
     return Column(
       children: [
+        ConnectedAccountsCard(
+          domainId: _currentDomainId,
+          providerStatus: _providerStatus,
+          connectedAccounts: _apiIntegrations,
+          storedProofs: _storedProofs,
+          challengeCode: _challengeCode,
+          onRefreshRequested: _loadData,
+        ),
+        const SizedBox(height: 14),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
@@ -1580,28 +1626,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     '$apiVerifiedCount/${_storedProofs.length}',
                     apiVerifiedCount > 0,
                   ),
-                  _buildIntegrationPill(
-                    'GitHub',
-                    ghConnected ? 'Connected' : 'Repo Audit',
-                    ghConnected ||
-                        _storedProofs.any((p) => p.githubVerification != null),
-                  ),
+                  if (isDev)
+                    _buildIntegrationPill(
+                      'GitHub',
+                      ghConnected ? 'Connected' : 'Repo Audit',
+                      ghConnected ||
+                          _storedProofs.any((p) => p.githubVerification != null),
+                    ),
                   _buildIntegrationPill(
                     'GA4 / Search Console',
                     gaConnected ? 'Connected' : 'SEO Audit',
                     gaConnected ||
                         _storedProofs.any((p) => p.seoAudit != null),
                   ),
-                  _buildIntegrationPill(
-                    'Meta Ads',
-                    metaConnected ? 'Connected' : 'Pixel Check',
-                    metaConnected,
-                  ),
+                  if (isMarketing) ...[
+                    _buildIntegrationPill(
+                      'Meta Ads',
+                      metaConnected ? 'Connected' : 'Pixel Check',
+                      metaConnected ||
+                          _storedProofs.any((p) =>
+                              p.metaAdsVerification != null ||
+                              (p.categoryBadge.toLowerCase().contains('meta') &&
+                                  p.seoAudit != null)),
+                    ),
+                    _buildIntegrationPill(
+                      'Google Ads',
+                      hasGoogleAdsProof ? 'Tag Verified' : 'AW- Tag Check',
+                      hasGoogleAdsProof,
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
               Text(
-                'Add this live verification badge to your personal portfolio or GitHub README:',
+                isDev
+                    ? 'Add this live verification badge to your personal portfolio or GitHub README:'
+                    : 'Add this live verification badge to your personal portfolio website:',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11.5,
                   color: AppColors.textMuted,
@@ -2228,6 +2288,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+          const SizedBox(width: 10),
           ElevatedButton(
             onPressed: () {
               Navigator.of(context)
@@ -2289,12 +2350,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              Text(
-                'Trust, Safety & Policies',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textDark,
+              Expanded(
+                child: Text(
+                  'Trust, Safety & Policies',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textDark,
+                  ),
                 ),
               ),
             ],
@@ -2327,67 +2392,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
             tab: LegalTab.contact,
           ),
           const Divider(color: AppColors.borderSubtle, height: 16),
-          SwitchListTile.adaptive(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            activeTrackColor: AppColors.bluePrimary,
-            title: Text(
-              'Public Talent Passport Visibility',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark,
-              ),
+          Material(
+            color: Colors.transparent,
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  activeTrackColor: AppColors.bluePrimary,
+                  title: Text(
+                    'Public Talent Passport Visibility',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Allow verified HRs & passport link to view your proofs',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
+                  ),
+                  value: _publicPassportEnabled,
+                  onChanged: _updatingPrivacy
+                      ? null
+                      : (val) async {
+                          setState(() {
+                            _publicPassportEnabled = val;
+                            _updatingPrivacy = true;
+                          });
+                          try {
+                            await ApiService.updatePrivacyConsent(publicPassportEnabled: val);
+                          } catch (_) {} finally {
+                            if (mounted) setState(() => _updatingPrivacy = false);
+                          }
+                        },
+                ),
+                SwitchListTile.adaptive(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  activeTrackColor: AppColors.bluePrimary,
+                  title: Text(
+                    'Recruiter Direct Contact Reveal',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Permit authenticated HRs to unlock email/phone',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
+                  ),
+                  value: _allowRecruiterContactReveal,
+                  onChanged: _updatingPrivacy
+                      ? null
+                      : (val) async {
+                          setState(() {
+                            _allowRecruiterContactReveal = val;
+                            _updatingPrivacy = true;
+                          });
+                          try {
+                            await ApiService.updatePrivacyConsent(allowRecruiterContactReveal: val);
+                          } catch (_) {} finally {
+                            if (mounted) setState(() => _updatingPrivacy = false);
+                          }
+                        },
+                ),
+              ],
             ),
-            subtitle: Text(
-              'Allow verified HRs & passport link to view your proofs',
-              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
-            ),
-            value: _publicPassportEnabled,
-            onChanged: _updatingPrivacy
-                ? null
-                : (val) async {
-                    setState(() {
-                      _publicPassportEnabled = val;
-                      _updatingPrivacy = true;
-                    });
-                    try {
-                      await ApiService.updatePrivacyConsent(publicPassportEnabled: val);
-                    } catch (_) {} finally {
-                      if (mounted) setState(() => _updatingPrivacy = false);
-                    }
-                  },
-          ),
-          SwitchListTile.adaptive(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            activeTrackColor: AppColors.bluePrimary,
-            title: Text(
-              'Recruiter Direct Contact Reveal',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark,
-              ),
-            ),
-            subtitle: Text(
-              'Permit authenticated HRs to unlock email/phone',
-              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
-            ),
-            value: _allowRecruiterContactReveal,
-            onChanged: _updatingPrivacy
-                ? null
-                : (val) async {
-                    setState(() {
-                      _allowRecruiterContactReveal = val;
-                      _updatingPrivacy = true;
-                    });
-                    try {
-                      await ApiService.updatePrivacyConsent(allowRecruiterContactReveal: val);
-                    } catch (_) {} finally {
-                      if (mounted) setState(() => _updatingPrivacy = false);
-                    }
-                  },
           ),
           InkWell(
             onTap: () async {
@@ -2604,28 +2676,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: scoreColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: scoreColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.bolt_rounded, color: scoreColor, size: 20),
                     ),
-                    child: Icon(Icons.bolt_rounded, color: scoreColor, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Profile Strength',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textDark,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Profile Strength',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textDark,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -2749,28 +2828,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFBBF24).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBBF24).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.stars_rounded, color: Color(0xFFFBBF24), size: 16),
                       ),
-                      child: const Icon(Icons.stars_rounded, color: Color(0xFFFBBF24), size: 16),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'FRESHER2WORK TALENT PASSPORT',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                        color: const Color(0xFF94A3B8),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'FRESHER2WORK TALENT PASSPORT',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.9,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(

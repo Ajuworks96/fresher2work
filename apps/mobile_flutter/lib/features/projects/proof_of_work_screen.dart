@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/domain_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/storage_service.dart';
+import '../profile/widgets/connected_accounts_card.dart';
 import 'widgets/file_upload_zone.dart';
 
 class ProofOfWorkScreen extends StatefulWidget {
@@ -98,16 +98,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
   }
 
   Future<void> _launchOAuthConnector(String provider) async {
-    final token = await StorageService.getToken();
-    if (token == null || token.isEmpty) return;
-    final uri = Uri.parse(
-      '${ApiService.baseUrl}/integrations/$provider/start?token=${Uri.encodeComponent(token)}',
-    );
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {}
+    await ConnectedAccountsCard.launchProviderOAuth(context, provider);
   }
 
   Future<void> _deleteProof(int index) async {
@@ -351,7 +342,12 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                             ),
                             const SizedBox(height: 14),
 
-                            Text('GitHub Repo / Portfolio URL', style: _labelStyle),
+                            Text(
+                              DomainConstants.isDeveloperDomain(_selectedCategory)
+                                  ? 'GitHub Repo / Developer Portfolio URL'
+                                  : 'Portfolio / Case Study / Ad Manager Link',
+                              style: _labelStyle,
+                            ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: personalPortfolioCtrl,
@@ -426,7 +422,9 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Verify GitHub commits + ownership, audit live Site SEO/GA4/Meta Pixel, or verify live Meta Ads campaigns.',
+                                    DomainConstants.isDeveloperDomain(_selectedCategory)
+                                        ? 'Verify GitHub commits + ownership, or audit live deployed website speed & SEO.'
+                                        : 'Audit live Website SEO, GA4/Google Ads tags & SERP rank, or verify Meta Ads campaigns.',
                                     style: GoogleFonts.plusJakartaSans(
                                       color: const Color(0xFF94A3B8),
                                       fontSize: 11,
@@ -475,79 +473,81 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
 
                                   Row(
                                     children: [
-                                      Expanded(
-                                        child: ElevatedButton.icon(
-                                          onPressed: verifyingGithub
-                                              ? null
-                                              : () async {
-                                                  final candidateUrl = personalPortfolioCtrl.text.trim().contains('github.com')
-                                                      ? personalPortfolioCtrl.text.trim()
-                                                      : clientProjectCtrl.text.trim().contains('github.com')
-                                                          ? clientProjectCtrl.text.trim()
-                                                          : personalPortfolioCtrl.text.trim();
-                                                  if (candidateUrl.isEmpty) {
+                                      if (DomainConstants.isDeveloperDomain(_selectedCategory)) ...[
+                                        Expanded(
+                                          child: ElevatedButton.icon(
+                                            onPressed: verifyingGithub
+                                                ? null
+                                                : () async {
+                                                    final candidateUrl = personalPortfolioCtrl.text.trim().contains('github.com')
+                                                        ? personalPortfolioCtrl.text.trim()
+                                                        : clientProjectCtrl.text.trim().contains('github.com')
+                                                            ? clientProjectCtrl.text.trim()
+                                                            : personalPortfolioCtrl.text.trim();
+                                                    if (candidateUrl.isEmpty) {
+                                                      setModalState(() {
+                                                        verifyFeedback = 'Enter a GitHub repository URL above first.';
+                                                        verifyIsError = true;
+                                                      });
+                                                      return;
+                                                    }
                                                     setModalState(() {
-                                                      verifyFeedback = 'Enter a GitHub repository URL above first.';
-                                                      verifyIsError = true;
+                                                      verifyingGithub = true;
+                                                      verifyFeedback = null;
                                                     });
-                                                    return;
-                                                  }
-                                                  setModalState(() {
-                                                    verifyingGithub = true;
-                                                    verifyFeedback = null;
-                                                  });
-                                                  try {
-                                                    final res = await ApiService.verifyGithubRepo(candidateUrl);
-                                                    final v = Map<String, dynamic>.from(res['verification'] as Map);
-                                                    setModalState(() {
-                                                      githubVerification = v;
-                                                      githubReceipt = res['auditReceipt']?.toString();
-                                                      final isOwner = v['ownershipVerified'] == true;
-                                                      verifyIsError = !isOwner;
-                                                      verifyFeedback = isOwner
-                                                          ? 'GitHub Owner Verified (${v['authenticityScore']}/100 • ${v['ownershipMethod']}): ${v['repoFullName']}'
-                                                          : 'Public Audit (${v['authenticityScore']}/100): Ownership unverified — add $_challengeCode to README or connect GitHub OAuth.';
-                                                      if (metric1LabelCtrl.text.isEmpty) {
-                                                        metric1LabelCtrl.text = 'GitHub Auth';
-                                                        metric1ValCtrl.text = '${v['authenticityScore']}/100';
-                                                      }
-                                                      if (metric2LabelCtrl.text.isEmpty) {
-                                                        metric2LabelCtrl.text = 'Commits';
-                                                        metric2ValCtrl.text = '${v['totalCommitsInspected']} (${v['uniqueCommitDays']}d)';
-                                                      }
-                                                    });
-                                                  } catch (e) {
-                                                    setModalState(() {
-                                                      verifyFeedback = e.toString();
-                                                      verifyIsError = true;
-                                                    });
-                                                  } finally {
-                                                    setModalState(() => verifyingGithub = false);
-                                                  }
-                                                },
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFF1E293B),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(10),
-                                              side: const BorderSide(color: Color(0xFF334155)),
+                                                    try {
+                                                      final res = await ApiService.verifyGithubRepo(candidateUrl);
+                                                      final v = Map<String, dynamic>.from(res['verification'] as Map);
+                                                      setModalState(() {
+                                                        githubVerification = v;
+                                                        githubReceipt = res['auditReceipt']?.toString();
+                                                        final isOwner = v['ownershipVerified'] == true;
+                                                        verifyIsError = !isOwner;
+                                                        verifyFeedback = isOwner
+                                                            ? 'GitHub Owner Verified (${v['authenticityScore']}/100 • ${v['ownershipMethod']}): ${v['repoFullName']}'
+                                                            : 'Public Audit (${v['authenticityScore']}/100): Ownership unverified — add $_challengeCode to README or connect GitHub OAuth.';
+                                                        if (metric1LabelCtrl.text.isEmpty) {
+                                                          metric1LabelCtrl.text = 'GitHub Auth';
+                                                          metric1ValCtrl.text = '${v['authenticityScore']}/100';
+                                                        }
+                                                        if (metric2LabelCtrl.text.isEmpty) {
+                                                          metric2LabelCtrl.text = 'Commits';
+                                                          metric2ValCtrl.text = '${v['totalCommitsInspected']} (${v['uniqueCommitDays']}d)';
+                                                        }
+                                                      });
+                                                    } catch (e) {
+                                                      setModalState(() {
+                                                        verifyFeedback = e.toString();
+                                                        verifyIsError = true;
+                                                      });
+                                                    } finally {
+                                                      setModalState(() => verifyingGithub = false);
+                                                    }
+                                                  },
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFF1E293B),
+                                              foregroundColor: Colors.white,
+                                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(10),
+                                                side: const BorderSide(color: Color(0xFF334155)),
+                                              ),
+                                            ),
+                                            icon: verifyingGithub
+                                                ? const SizedBox(
+                                                    width: 14,
+                                                    height: 14,
+                                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                                  )
+                                                : const Icon(Icons.code_rounded, size: 15, color: Color(0xFF4AD1C7)),
+                                            label: Text(
+                                              'Verify GitHub',
+                                              style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
                                             ),
                                           ),
-                                          icon: verifyingGithub
-                                              ? const SizedBox(
-                                                  width: 14,
-                                                  height: 14,
-                                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                                )
-                                              : const Icon(Icons.code_rounded, size: 15, color: Color(0xFF4AD1C7)),
-                                          label: Text(
-                                            'Verify GitHub',
-                                            style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
+                                        const SizedBox(width: 8),
+                                      ],
                                       Expanded(
                                         child: ElevatedButton.icon(
                                           onPressed: verifyingWebsite
@@ -582,9 +582,11 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                                       verifyIsError = false;
                                                       final gaText = a['hasGoogleAnalytics'] == true ? 'GA4 ✓' : 'No GA4';
                                                       final pxText = a['hasMetaPixel'] == true ? 'Meta Pixel ✓' : 'No Pixel';
+                                                      final awList = a['googleAdsIds'] is List ? (a['googleAdsIds'] as List) : const [];
+                                                      final awText = awList.isNotEmpty ? ' • Google Ads ✓' : '';
                                                       verifyFeedback = isOwner
-                                                          ? 'Site Owner & SEO Verified (${a['seoScore']}/100): $gaText • $pxText • ${a['ttfbMs']}ms'
-                                                          : 'SEO Audit (${a['seoScore']}/100): $gaText • $pxText • Unverified site ownership (connect Search Console or add $_challengeCode).';
+                                                          ? 'Site Owner & SEO Verified (${a['seoScore']}/100): $gaText • $pxText$awText • ${a['ttfbMs']}ms'
+                                                          : 'SEO Audit (${a['seoScore']}/100): $gaText • $pxText$awText • Connect Search Console or add $_challengeCode.';
                                                       if (metric1LabelCtrl.text.isEmpty) {
                                                         metric1LabelCtrl.text = 'SEO Score';
                                                         metric1ValCtrl.text = '${a['seoScore']}/100';
@@ -617,81 +619,85 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                                                 )
                                               : const Icon(Icons.radar_rounded, size: 15, color: Color(0xFF4AD1C7)),
                                           label: Text(
-                                            'Audit Site/SEO',
+                                            DomainConstants.isMarketingDomain(_selectedCategory)
+                                                ? 'Audit SEO / Google Ads'
+                                                : 'Audit Site/SEO',
                                             style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: ElevatedButton.icon(
-                                      onPressed: verifyingMeta
-                                          ? null
-                                          : () async {
-                                              final siteUrl = clientProjectCtrl.text.trim().isNotEmpty
-                                                  ? clientProjectCtrl.text.trim()
-                                                  : personalPortfolioCtrl.text.trim();
-                                              final isAdLib = siteUrl.contains('facebook.com/ads/library');
-                                              final pixelIds = (seoAudit?['metaPixelIds'] is List)
-                                                  ? (seoAudit!['metaPixelIds'] as List).map((e) => e.toString()).toList()
-                                                  : const <String>[];
-                                              setModalState(() {
-                                                verifyingMeta = true;
-                                                verifyFeedback = null;
-                                              });
-                                              try {
-                                                final res = await ApiService.verifyMetaAds(
-                                                  adLibraryUrl: isAdLib ? siteUrl : null,
-                                                  expectedPixelIds: pixelIds,
-                                                );
-                                                final mv = Map<String, dynamic>.from(res['verification'] as Map);
+                                  if (DomainConstants.isMarketingDomain(_selectedCategory)) ...[
+                                    const SizedBox(height: 8),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: verifyingMeta
+                                            ? null
+                                            : () async {
+                                                final siteUrl = clientProjectCtrl.text.trim().isNotEmpty
+                                                    ? clientProjectCtrl.text.trim()
+                                                    : personalPortfolioCtrl.text.trim();
+                                                final isAdLib = siteUrl.contains('facebook.com/ads/library');
+                                                final pixelIds = (seoAudit?['metaPixelIds'] is List)
+                                                    ? (seoAudit!['metaPixelIds'] as List).map((e) => e.toString()).toList()
+                                                    : const <String>[];
                                                 setModalState(() {
-                                                  metaAdsVerification = mv;
-                                                  metaAdsReceipt = res['auditReceipt']?.toString();
-                                                  final isGenuine = mv['isGenuineCampaign'] == true;
-                                                  verifyIsError = false;
-                                                  verifyFeedback = isGenuine
-                                                      ? 'Meta Ads Verified! ${mv['totalSpend']} spend • ${mv['genuineCampaignsCount']} live campaigns'
-                                                      : mv['note']?.toString() ?? 'Meta Ad Library reference attached.';
-                                                  if (isGenuine && metric1LabelCtrl.text.isEmpty) {
-                                                    metric1LabelCtrl.text = 'Ad Spend';
-                                                    metric1ValCtrl.text = '${mv['totalSpend']}';
-                                                  }
+                                                  verifyingMeta = true;
+                                                  verifyFeedback = null;
                                                 });
-                                              } catch (e) {
-                                                setModalState(() {
-                                                  verifyFeedback = e.toString();
-                                                  verifyIsError = true;
-                                                });
-                                              } finally {
-                                                setModalState(() => verifyingMeta = false);
-                                              }
-                                            },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF31103B),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
-                                          side: const BorderSide(color: Color(0xFF701A75)),
+                                                try {
+                                                  final res = await ApiService.verifyMetaAds(
+                                                    adLibraryUrl: isAdLib ? siteUrl : null,
+                                                    expectedPixelIds: pixelIds,
+                                                  );
+                                                  final mv = Map<String, dynamic>.from(res['verification'] as Map);
+                                                  setModalState(() {
+                                                    metaAdsVerification = mv;
+                                                    metaAdsReceipt = res['auditReceipt']?.toString();
+                                                    final isGenuine = mv['isGenuineCampaign'] == true;
+                                                    verifyIsError = false;
+                                                    verifyFeedback = isGenuine
+                                                        ? 'Meta Ads Verified! ${mv['totalSpend']} spend • ${mv['genuineCampaignsCount']} live campaigns'
+                                                        : mv['note']?.toString() ?? 'Meta Ad Library reference attached.';
+                                                    if (isGenuine && metric1LabelCtrl.text.isEmpty) {
+                                                      metric1LabelCtrl.text = 'Ad Spend';
+                                                      metric1ValCtrl.text = '${mv['totalSpend']}';
+                                                    }
+                                                  });
+                                                } catch (e) {
+                                                  setModalState(() {
+                                                    verifyFeedback = e.toString();
+                                                    verifyIsError = true;
+                                                  });
+                                                } finally {
+                                                  setModalState(() => verifyingMeta = false);
+                                                }
+                                              },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF31103B),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                            side: const BorderSide(color: Color(0xFF701A75)),
+                                          ),
+                                        ),
+                                        icon: verifyingMeta
+                                            ? const SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                              )
+                                            : const Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFF472B6)),
+                                        label: Text(
+                                          'Verify Meta Ads Campaigns / Ad Library',
+                                          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
                                         ),
                                       ),
-                                      icon: verifyingMeta
-                                          ? const SizedBox(
-                                              width: 14,
-                                              height: 14,
-                                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                            )
-                                          : const Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFF472B6)),
-                                      label: Text(
-                                        'Verify Meta Ads Campaigns / Ad Library',
-                                        style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                      ),
                                     ),
-                                  ),
+                                  ],
 
                                   if (verifyFeedback != null) ...[
                                     const SizedBox(height: 10),
@@ -1128,6 +1134,9 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
     final gaConnected = _connectedAccounts['google'] != null;
     final metaConnected = _connectedAccounts['meta'] != null;
 
+    final isDev = DomainConstants.isDeveloperDomain(_selectedCategory);
+    final isMarketing = DomainConstants.isMarketingDomain(_selectedCategory);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1141,12 +1150,18 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
             children: [
               const Icon(Icons.hub_rounded, color: Color(0xFF4AD1C7), size: 17),
               const SizedBox(width: 8),
-              Text(
-                'Connect Live Verification Accounts',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  isDev
+                      ? 'Connect Developer Accounts'
+                      : isMarketing
+                          ? 'Connect Marketing, SEO & Ads'
+                          : 'Connect Live Verification Accounts',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -1156,20 +1171,25 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (isDev)
+                _oauthChip(
+                  label: ghConnected ? 'GitHub ✓' : 'Connect GitHub',
+                  connected: ghConnected,
+                  available: _providerStatus['githubOAuth'] == true,
+                  onTap: () => _launchOAuthConnector('github'),
+                  onDisconnect: ghConnected
+                      ? () async {
+                          await ApiService.disconnectIntegration('github').catchError((_) => <String, dynamic>{});
+                          _loadProofs();
+                        }
+                      : null,
+                ),
               _oauthChip(
-                label: ghConnected ? 'GitHub ✓' : 'GitHub',
-                connected: ghConnected,
-                available: _providerStatus['githubOAuth'] == true,
-                onTap: () => _launchOAuthConnector('github'),
-                onDisconnect: ghConnected
-                    ? () async {
-                        await ApiService.disconnectIntegration('github').catchError((_) => <String, dynamic>{});
-                        _loadProofs();
-                      }
-                    : null,
-              ),
-              _oauthChip(
-                label: gaConnected ? 'GA4 & GSC ✓' : 'Google Analytics / SEO',
+                label: gaConnected
+                    ? 'Google SEO & GA4 ✓'
+                    : isMarketing
+                        ? 'Google SEO & Analytics'
+                        : 'Google Analytics',
                 connected: gaConnected,
                 available: _providerStatus['googleAnalyticsAndSearchConsole'] == true,
                 onTap: () => _launchOAuthConnector('google'),
@@ -1180,18 +1200,31 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
                       }
                     : null,
               ),
-              _oauthChip(
-                label: metaConnected ? 'Meta Ads ✓' : 'Meta Ads',
-                connected: metaConnected,
-                available: _providerStatus['metaAds'] == true,
-                onTap: () => _launchOAuthConnector('meta'),
-                onDisconnect: metaConnected
-                    ? () async {
-                        await ApiService.disconnectIntegration('meta').catchError((_) => <String, dynamic>{});
-                        _loadProofs();
-                      }
-                    : null,
-              ),
+              if (isMarketing)
+                _oauthChip(
+                  label: metaConnected ? 'Meta Ads ✓' : 'Connect Meta Ads',
+                  connected: metaConnected,
+                  available: _providerStatus['metaAds'] == true,
+                  onTap: () {
+                    if (_providerStatus['metaAds'] == true || metaConnected) {
+                      _launchOAuthConnector('meta');
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Meta App Review pending — tap "+ Upload Proof" or open Profile to verify Meta Pixel & Ad Library now!',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  onDisconnect: metaConnected
+                      ? () async {
+                          await ApiService.disconnectIntegration('meta').catchError((_) => <String, dynamic>{});
+                          _loadProofs();
+                        }
+                      : null,
+                ),
             ],
           ),
         ],
@@ -1265,43 +1298,48 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBlue,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      proof.categoryBadge,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.bluePrimary,
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBlue,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        proof.categoryBadge,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.bluePrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: proof.isApiVerified ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      proof.isApiVerified ? '✓ API Verified' : 'Self-Submitted',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: proof.isApiVerified ? const Color(0xFF047857) : AppColors.textMuted,
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: proof.isApiVerified ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        proof.isApiVerified ? '✓ API Verified' : 'Self-Submitted',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: proof.isApiVerified ? const Color(0xFF047857) : AppColors.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

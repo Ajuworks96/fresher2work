@@ -305,6 +305,24 @@ class DomainConstants {
       orElse: () => domains.first,
     );
   }
+
+  static bool isDeveloperDomain(String domainId) {
+    final d = domainId.toLowerCase();
+    return d == 'software_dev' ||
+        d.contains('software') ||
+        d.contains('dev') ||
+        d.contains('code') ||
+        d.contains('engineering');
+  }
+
+  static bool isMarketingDomain(String domainId) {
+    final d = domainId.toLowerCase();
+    return d == 'digital_marketing' ||
+        d.contains('marketing') ||
+        d.contains('seo') ||
+        d.contains('ads') ||
+        d.contains('growth');
+  }
 }
 
 class NicheMetricPreset {
