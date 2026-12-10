@@ -44,6 +44,10 @@ class _LoginScreenState extends State<LoginScreen> {
           await StorageService.saveUser(res['user']);
         }
         final st = res['student'];
+        final serverDomain = (st?['domainId'] ?? res['user']?['domainId'] ?? '').toString().trim();
+        if (serverDomain.isNotEmpty) {
+          await StorageService.setSelectedDomain(serverDomain);
+        }
         // Payment flag check ONLY (not admin verification)
         if (res['isActivated'] == true ||
             st?['isActivated'] == true) {

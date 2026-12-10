@@ -274,11 +274,40 @@ function isProjectGenuineApiVerified(p: any): boolean {
   return false;
 }
 
+function hasGenuineConnectedApi(apiInt: any): boolean {
+  if (!apiInt || typeof apiInt !== 'object') return false;
+  const gh = apiInt.github;
+  const gg = apiInt.google;
+  const mt = apiInt.meta;
+  const ws = apiInt.websiteSeo;
+
+  const validGithub = Boolean(
+    gh?.connected &&
+      (Number(gh.publicRepos || 0) > 0 ||
+        Number(gh.originalReposCount || 0) > 0 ||
+        gh.lastVerifiedRepo)
+  );
+  const validGoogle = Boolean(
+    gg?.connected &&
+      ((Array.isArray(gg.verifiedDomains) && gg.verifiedDomains.length > 0) ||
+        (Array.isArray(gg.analytics4) && gg.analytics4.length > 0))
+  );
+  const validMeta = Boolean(mt?.connected && mt.isGenuineCampaign === true);
+  const validWebsite = Boolean(
+    ws?.domain &&
+      Number(ws.seoScore || 0) > 0 &&
+      ws.ownershipMethod &&
+      ws.ownershipMethod !== 'UNVERIFIED_PUBLIC_AUDIT'
+  );
+
+  return validGithub || validGoogle || validMeta || validWebsite;
+}
+
 function enrichStudentRecord(s: any) {
   if (!s) return null;
   const projects = Array.isArray(s.projects) ? s.projects : [];
   const workSamples = Array.isArray(s.workSamples) ? s.workSamples : [];
-  const hasConnectedApi = Boolean(s.apiIntegrations?.github || s.apiIntegrations?.google || s.apiIntegrations?.meta);
+  const hasConnectedApi = hasGenuineConnectedApi(s.apiIntegrations);
 
   const skills = Array.isArray(s.skills)
     ? s.skills.map((sk: any, idx: number) =>
@@ -685,7 +714,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rout
       if (provider === 'github' && (telemetry as any).profileUrl) {
         student.githubUrl = (telemetry as any).profileUrl;
       }
-      student.hasApiVerifiedProof = true;
+      const hasProjectProof =
+        Array.isArray(student.projects) && student.projects.some(isProjectGenuineApiVerified);
+      student.hasApiVerifiedProof =
+        hasGenuineConnectedApi(student.apiIntegrations) || hasProjectProof;
       await setDbState('students', studentsList);
 
       await appendSecurityAuditLog('OAUTH_CONNECTED', {
@@ -1405,6 +1437,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
     }
     if (currentStudent.apiIntegrations) delete currentStudent.apiIntegrations[provider];
     if (currentStudent._oauthTokens) delete currentStudent._oauthTokens[provider];
+    const hasProjectProof =
+      Array.isArray(currentStudent.projects) && currentStudent.projects.some(isProjectGenuineApiVerified);
+    currentStudent.hasApiVerifiedProof =
+      hasGenuineConnectedApi(currentStudent.apiIntegrations) || hasProjectProof;
     await setDbState('students', studentsList);
 
     await appendSecurityAuditLog('OAUTH_DISCONNECTED', {
@@ -1855,7 +1891,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
       return NextResponse.json({ error: `Too many registrations. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
     }
 
-    const { fullName, email, password, phone, role, companyName, designation, dpdpConsentAccepted } = body;
+    const { fullName, email, password, phone, role, companyName, designation, dpdpConsentAccepted, domainId } = body;
     const cleanEmail = (email || '').toLowerCase().trim();
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password || String(password).length < 6) {
@@ -1967,6 +2003,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rou
       password: hashedPassword,
       tokenVersion: 1,
       phone: phone || '',
+      domainId: typeof domainId === 'string' && domainId.trim() ? domainId.trim() : 'digital_marketing',
       headline: 'Aspiring Professional',
       about: '',
       emailVerified: false,

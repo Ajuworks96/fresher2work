@@ -215,8 +215,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadData() async {
-    final domain = await StorageService.getSelectedDomain();
-    final proofs = await StorageService.getStoredProofs(domain);
+    String domain = await StorageService.getSelectedDomain();
+    List<ProofItem> proofs = await StorageService.getStoredProofs(domain);
     final user = await StorageService.getUser() ?? {};
 
     String name = (user['fullName'] as String?) ?? '';
@@ -278,6 +278,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final profile = await ApiService.getStudentProfile();
       final st = profile['student'] ?? profile['profile'] ?? profile;
+      final serverDomain = (st['domainId'] ?? '').toString().trim();
+      if (serverDomain.isNotEmpty && serverDomain != domain) {
+        domain = serverDomain;
+        await StorageService.setSelectedDomain(domain);
+        proofs = await StorageService.getStoredProofs(domain);
+      }
       // Payment check: ONLY isActivated (payment flag). Admin verification/moderation does NOT bypass payment.
       final serverActivated = profile['activation']?['isActivated'] == true ||
           profile['isActivated'] == true ||

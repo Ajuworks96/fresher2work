@@ -130,6 +130,7 @@ class _CompleteProfileSetupScreenState extends State<CompleteProfileSetupScreen>
 
       // 1. Persist Profile details to Backend API
       final profilePayload = <String, dynamic>{
+        'domainId': _selectedDomain,
         'headline': roleTitle,
         'portfolioUrl': portfolio,
         'college': _collegeController.text.trim(),

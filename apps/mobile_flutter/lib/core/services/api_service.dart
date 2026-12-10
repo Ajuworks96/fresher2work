@@ -54,6 +54,7 @@ class ApiService {
     required String email,
     required String password,
     String? phone,
+    String? domainId,
     bool dpdpConsentAccepted = true,
   }) async {
     final response = await http.post(
@@ -64,6 +65,7 @@ class ApiService {
         'email': email,
         'password': password,
         if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (domainId != null && domainId.isNotEmpty) 'domainId': domainId,
         'dpdpConsentAccepted': dpdpConsentAccepted,
         'role': 'STUDENT',
       }),

@@ -82,6 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
         phone: phone.isNotEmpty ? fullPhone : null,
+        domainId: _selectedDomain,
         dpdpConsentAccepted: _acceptedDpdpConsent,
       );
 

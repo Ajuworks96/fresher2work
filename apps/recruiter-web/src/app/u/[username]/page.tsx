@@ -548,6 +548,11 @@ export default function TalentPassportPage() {
                                 Meta Pixel {seo.metaPixelIds?.[0] || 'Active'}
                               </span>
                             )}
+                            {(seo.hasGoogleAds || (Array.isArray(seo.googleAdsIds) && seo.googleAdsIds.length > 0)) && (
+                              <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-semibold text-[10px]">
+                                Google Ads {seo.googleAdsIds?.[0] || 'Tag Active'}
+                              </span>
+                            )}
                           </div>
                           {Array.isArray(seo.keywordChecks) && seo.keywordChecks.length > 0 && (
                             <div className="space-y-1 pt-1 border-t border-slate-800">

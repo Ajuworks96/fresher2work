@@ -576,6 +576,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       // 2. Update remote API
       try {
         await ApiService.updateStudentProfile({
+          'domainId': _selectedDomain,
           'fullName': fullName,
           'headline': headline,
           'about': about,

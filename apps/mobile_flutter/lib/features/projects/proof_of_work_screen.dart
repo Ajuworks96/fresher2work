@@ -32,7 +32,7 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
   }
 
   Future<void> _loadProofs() async {
-    final domain = await StorageService.getSelectedDomain();
+    String domain = await StorageService.getSelectedDomain();
     final user = await StorageService.getUser() ?? {};
     final localName = (user['fullName'] ?? user['name'] ?? 'Candidate').toString();
 
@@ -44,6 +44,12 @@ class _ProofOfWorkScreenState extends State<ProofOfWorkScreen> {
     try {
       final profile = await ApiService.getStudentProfile();
       final st = profile['student'] ?? profile['profile'] ?? profile;
+      final serverDomain = (st['domainId'] ?? '').toString().trim();
+      if (serverDomain.isNotEmpty && serverDomain != domain) {
+        domain = serverDomain;
+        await StorageService.setSelectedDomain(domain);
+        resolvedProofs = await StorageService.getStoredProofs(domain);
+      }
       final projectsList = (st['projects'] as List?) ?? [];
 
       if (projectsList.isNotEmpty) {
